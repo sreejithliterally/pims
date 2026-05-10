@@ -1,0 +1,3165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PIMS — Plate Inventory Management System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  /* ---------- Reset & base ---------- */
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    color: #1a1a1a;
+    background: #f4f6f9;
+    line-height: 1.5;
+    font-size: 14px;
+  }
+  h1, h2, h3, h4 { margin: 0; font-weight: 600; }
+  h1 { font-size: 22px; color: #0d3b66; }
+  h2 { font-size: 18px; color: #0d3b66; }
+  h3 { font-size: 16px; }
+  h4 { font-size: 14px; }
+  a { color: #0d3b66; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button {
+    font-family: inherit; font-size: 14px; cursor: pointer;
+    border: 1px solid #cbd2d9; background: #fff; color: #1a1a1a;
+    padding: 6px 14px; border-radius: 6px; transition: all .15s;
+  }
+  button:hover:not(:disabled) { background: #f4f6f9; border-color: #9ca3af; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.primary { background: #0d3b66; color: #fff; border-color: #0d3b66; }
+  button.primary:hover:not(:disabled) { background: #0a2f51; border-color: #0a2f51; }
+  button.danger { background: #c0392b; color: #fff; border-color: #c0392b; }
+  button.danger:hover:not(:disabled) { background: #a52f24; }
+  button.ghost { background: transparent; border-color: transparent; }
+  button.ghost:hover:not(:disabled) { background: #e5e8ec; }
+  input, select, textarea {
+    font-family: inherit; font-size: 14px;
+    border: 1px solid #cbd2d9; border-radius: 6px;
+    padding: 6px 10px; background: #fff;
+    width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: #0d3b66;
+    box-shadow: 0 0 0 2px rgba(13,59,102,0.15);
+  }
+  input[type="checkbox"], input[type="radio"] { width: auto; margin-right: 6px; }
+  label { display: block; font-size: 13px; color: #4b5563; margin-bottom: 4px; font-weight: 500; }
+  .field { margin-bottom: 12px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 200px; min-width: 0; }
+  .row.tight { gap: 8px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 768px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  }
+
+  /* ---------- Layout ---------- */
+  #app { min-height: 100vh; display: flex; flex-direction: column; }
+  header.topbar {
+    background: #0d3b66; color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 20px; flex-wrap: wrap; gap: 8px;
+  }
+  header.topbar .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
+  header.topbar .user-info { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  header.topbar .user-info .role { background: rgba(255,255,255,.15); padding: 2px 8px; border-radius: 4px; font-size: 11px; }
+  header.topbar button { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.3); }
+  header.topbar button:hover:not(:disabled) { background: rgba(255,255,255,.2); }
+  nav.tabs {
+    background: #fff; border-bottom: 1px solid #e5e8ec;
+    display: flex; overflow-x: auto; padding: 0 12px;
+  }
+  nav.tabs button {
+    background: transparent; border: none; border-bottom: 3px solid transparent;
+    border-radius: 0; padding: 12px 16px; color: #4b5563;
+    white-space: nowrap; font-size: 14px;
+  }
+  nav.tabs button:hover { background: #f4f6f9; }
+  nav.tabs button.active {
+    color: #0d3b66; border-bottom-color: #0d3b66; font-weight: 600;
+  }
+  main { flex: 1; padding: 20px; max-width: 1400px; margin: 0 auto; width: 100%; }
+  .page-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: #fff; border: 1px solid #e5e8ec; border-radius: 8px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  .card h3 { margin-bottom: 12px; }
+  .metric {
+    background: #fff; border: 1px solid #e5e8ec; border-radius: 8px; padding: 14px;
+  }
+  .metric .label { font-size: 12px; color: #6b7280; text-transform: uppercase; letter-spacing: .5px; }
+  .metric .value { font-size: 24px; font-weight: 700; color: #0d3b66; margin-top: 4px; }
+  .metric .delta { font-size: 12px; color: #6b7280; margin-top: 2px; }
+
+  /* ---------- Status badges ---------- */
+  .badge {
+    display: inline-block; padding: 2px 10px; border-radius: 12px;
+    font-weight: 600; font-size: 12px; white-space: nowrap;
+  }
+  .badge-IN_STOCK { background: #d4edda; color: #1e7e34; }
+  .badge-PARTIALLY_USED { background: #fff3cd; color: #856404; }
+  .badge-FULLY_UTILIZED { background: #e2e3e5; color: #383d41; }
+  .badge-SCRAPPED { background: #f8d7da; color: #721c24; }
+  .badge-AVAILABLE { background: #d4edda; color: #1e7e34; }
+  .badge-CONSUMED { background: #e2e3e5; color: #383d41; }
+  .badge-info { background: #e6f1fb; color: #0c447c; }
+  .badge-admin { background: #fce4ec; color: #880e4f; }
+  .badge-store_keeper { background: #e6f1fb; color: #0c447c; }
+  .badge-viewer { background: #f1efe8; color: #444441; }
+
+  /* ---------- Tables ---------- */
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table.data {
+    width: 100%; border-collapse: collapse; background: #fff;
+  }
+  table.data th, table.data td {
+    padding: 8px 10px; text-align: left; border-bottom: 1px solid #e5e8ec; font-size: 13px;
+  }
+  table.data th {
+    background: #f4f6f9; font-weight: 600; color: #4b5563;
+    position: sticky; top: 0; z-index: 1;
+  }
+  table.data tr:hover td { background: #fafbfc; }
+  table.data .num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data .progress-bar {
+    background: #e5e8ec; border-radius: 4px; height: 16px; position: relative; min-width: 80px;
+  }
+  table.data .progress-bar .fill { background: #0d3b66; height: 100%; border-radius: 4px; }
+  table.data .progress-bar .label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 0 2px rgba(0,0,0,.5); }
+
+  /* ---------- Login screen ---------- */
+  .login-wrap {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0d3b66 0%, #1e6091 100%);
+    padding: 20px;
+  }
+  .login-card {
+    background: #fff; border-radius: 12px; padding: 32px; max-width: 420px; width: 100%;
+    box-shadow: 0 10px 40px rgba(0,0,0,.2);
+  }
+  .login-card h1 { text-align: center; margin-bottom: 8px; }
+  .login-card .subtitle { text-align: center; color: #6b7280; margin-bottom: 24px; font-size: 13px; }
+
+  /* ---------- Toast ---------- */
+  #toast-container {
+    position: fixed; top: 20px; right: 20px; z-index: 9999;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  .toast {
+    background: #fff; border-left: 4px solid #0d3b66; padding: 12px 16px;
+    border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,.15);
+    min-width: 240px; max-width: 360px; pointer-events: auto;
+    animation: slideIn .25s ease-out;
+  }
+  .toast.success { border-left-color: #28a745; }
+  .toast.error { border-left-color: #c0392b; }
+  .toast.warning { border-left-color: #f39c12; }
+  @keyframes slideIn {
+    from { transform: translateX(100%); opacity: 0; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+
+  /* ---------- Modal ---------- */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal {
+    background: #fff; border-radius: 8px; padding: 24px;
+    max-width: 600px; width: 100%; max-height: 90vh; overflow: auto;
+  }
+  .modal h2 { margin-bottom: 16px; }
+  .modal .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+
+  /* ---------- Misc ---------- */
+  .empty {
+    text-align: center; padding: 40px; color: #6b7280;
+    background: #fff; border-radius: 8px; border: 1px dashed #cbd2d9;
+  }
+  .help-text { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .error-msg { color: #c0392b; font-size: 13px; margin-top: 4px; }
+  .pagination { display: flex; gap: 4px; align-items: center; justify-content: center; margin-top: 12px; }
+  .pagination button { min-width: 36px; padding: 4px 8px; }
+  .pagination .info { font-size: 13px; color: #6b7280; margin: 0 8px; }
+  .tag { display: inline-block; background: #e6f1fb; color: #0c447c; padding: 2px 8px; border-radius: 4px; font-size: 11px; margin-right: 4px; }
+  details > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+  details[open] > summary { margin-bottom: 8px; }
+  .divider { border-top: 1px solid #e5e8ec; margin: 16px 0; }
+  .text-muted { color: #6b7280; }
+  .text-success { color: #28a745; }
+  .text-danger { color: #c0392b; }
+  .text-warning { color: #f39c12; }
+  .text-right { text-align: right; }
+  .nowrap { white-space: nowrap; }
+  .icon-btn { background: transparent; border: none; padding: 4px 8px; color: #4b5563; }
+  .icon-btn:hover { background: #f4f6f9; color: #0d3b66; }
+  .file-link {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #f4f6f9; padding: 4px 10px; border-radius: 4px;
+    font-size: 12px; color: #0d3b66; cursor: pointer; border: 1px solid #e5e8ec;
+  }
+  .file-link:hover { background: #e6f1fb; }
+
+  /* ---------- Nest planner ---------- */
+  .nest-wrap {
+    background: #fff; border: 1px solid #e5e8ec; border-radius: 8px;
+    padding: 12px; margin-bottom: 12px;
+  }
+  .nest-svg {
+    display: block; width: 100%; max-width: 100%;
+    background: #fafbfc; border: 1px solid #cbd2d9; border-radius: 4px;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .nest-svg .plate-bg { fill: #f1efe8; stroke: #5f5e5a; stroke-width: 2; }
+  .nest-svg .leftover { fill: #d4edda; fill-opacity: .55; stroke: #1e7e34; stroke-width: 1; stroke-dasharray: 4 3; }
+  .nest-svg .leftover-text { fill: #1e7e34; font-size: 11px; font-weight: 600; pointer-events: none; }
+  .nest-svg .scrap { fill: #f8d7da; fill-opacity: .65; stroke: #721c24; stroke-width: 1; stroke-dasharray: 2 2; }
+  .nest-svg .scrap-text { fill: #721c24; font-size: 10px; pointer-events: none; }
+  .nest-svg .cut-block { fill: #0d3b66; fill-opacity: .85; stroke: #0d3b66; stroke-width: 2; cursor: grab; }
+  .nest-svg .cut-block.dragging { cursor: grabbing; fill-opacity: 1; }
+  .nest-svg .cut-text { fill: #fff; font-size: 12px; font-weight: 600; pointer-events: none; text-anchor: middle; }
+  .nest-svg .axis-text { fill: #5f5e5a; font-size: 10px; pointer-events: none; }
+  .nest-svg .ghost-leftover { fill: none; stroke: #1e7e34; stroke-width: 1; stroke-dasharray: 2 2; }
+  .nest-controls {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    margin-top: 8px; font-size: 13px;
+  }
+  .nest-controls .pos-input { display: inline-flex; align-items: center; gap: 4px; }
+  .nest-controls .pos-input input { width: 72px; }
+  .nest-controls .preset-btn { padding: 4px 10px; font-size: 12px; }
+  .nest-help {
+    font-size: 12px; color: #6b7280; margin-top: 6px;
+  }
+  .heat-id {
+    display: inline-block; background: #0d3b66; color: #fff;
+    padding: 2px 8px; border-radius: 4px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 13px; font-weight: 600; letter-spacing: .3px;
+  }
+
+  /* Mobile tweaks */
+  @media (max-width: 640px) {
+    main { padding: 12px; }
+    .card { padding: 12px; }
+    nav.tabs button { padding: 10px 12px; font-size: 13px; }
+    h1 { font-size: 18px; }
+    .metric .value { font-size: 20px; }
+  }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+</style>
+</head>
+<body>
+<div id="app"><div class="login-wrap"><div class="login-card"><p>Loading PIMS…</p></div></div></div>
+<div id="toast-container"></div>
+<div id="modal-root"></div>
+
+<script>
+/* ============================================================
+   PIMS — Single-file Plate Inventory Management System
+   Storage: IndexedDB (browser-local, persistent)
+   Backup:  JSON export/import + Excel/CSV export
+   ============================================================ */
+
+(() => {
+"use strict";
+
+/* ---------- Constants ---------- */
+const DB_NAME = "PIMS_DB";
+const DB_VERSION = 1;
+const STORES = ["users", "suppliers", "customers", "plates", "remnants", "cuts", "documents", "audit_logs", "meta"];
+const STEEL_DENSITY = 7.85e-6; // kg/mm^3
+const LOW_STOCK_TONNAGE = 5.0;
+const STATUS = {
+  IN_STOCK: "IN_STOCK",
+  PARTIAL: "PARTIALLY_USED",
+  FULL: "FULLY_UTILIZED",
+  SCRAPPED: "SCRAPPED",
+};
+const ROLES = { ADMIN: "admin", STORE_KEEPER: "store_keeper", VIEWER: "viewer" };
+const ROLE_LABELS = { admin: "Admin", store_keeper: "Store Keeper", viewer: "Viewer" };
+const PERMISSIONS = {
+  view_inventory:   { admin: true, store_keeper: true,  viewer: true  },
+  register_plate:   { admin: true, store_keeper: true,  viewer: false },
+  issue_cut:        { admin: true, store_keeper: true,  viewer: false },
+  mark_scrap:       { admin: true, store_keeper: true,  viewer: false },
+  edit_plate:       { admin: true, store_keeper: false, viewer: false },
+  delete_plate:     { admin: true, store_keeper: false, viewer: false },
+  manage_users:     { admin: true, store_keeper: false, viewer: false },
+  export_data:      { admin: true, store_keeper: true,  viewer: true  },
+  view_audit_trail: { admin: true, store_keeper: true,  viewer: false },
+  restore_data:     { admin: true, store_keeper: false, viewer: false },
+  wipe_data:        { admin: true, store_keeper: false, viewer: false },
+};
+const ALLOWED_DOC_EXT = [".pdf", ".png", ".jpg", ".jpeg", ".tiff", ".tif"];
+const MAX_UPLOAD_MB = 10; // base64 inflation -> keep modest
+
+// Document types. Keep MTC, UT, OTHER for backward compatibility; SPECTRO is new.
+const DOC_TYPES = {
+  MTC:     "MTC",
+  UT:      "UT",
+  SPECTRO: "SPECTRO",
+  OTHER:   "OTHER",
+};
+const DOC_TYPE_LABELS = {
+  MTC:     "MTC (Material Test Certificate)",
+  UT:      "UT (Ultrasonic Testing)",
+  SPECTRO: "Spectro / Chemical Analysis",
+  OTHER:   "Other document",
+};
+
+/* ---------- IndexedDB wrapper ---------- */
+let _db = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = req.result;
+      for (const name of STORES) {
+        if (!db.objectStoreNames.contains(name)) {
+          if (name === "meta") {
+            db.createObjectStore(name, { keyPath: "key" });
+          } else {
+            db.createObjectStore(name, { keyPath: "id", autoIncrement: true });
+          }
+        }
+      }
+    };
+    req.onsuccess = () => { _db = req.result; resolve(_db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function tx(stores, mode = "readonly") {
+  if (!Array.isArray(stores)) stores = [stores];
+  return _db.transaction(stores, mode);
+}
+
+function dbGet(store, id) {
+  return new Promise((resolve, reject) => {
+    const r = tx(store).objectStore(store).get(id);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+function dbAll(store) {
+  return new Promise((resolve, reject) => {
+    const r = tx(store).objectStore(store).getAll();
+    r.onsuccess = () => resolve(r.result || []);
+    r.onerror = () => reject(r.error);
+  });
+}
+function dbAdd(store, value) {
+  return new Promise((resolve, reject) => {
+    const r = tx(store, "readwrite").objectStore(store).add(value);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+function dbPut(store, value) {
+  return new Promise((resolve, reject) => {
+    const r = tx(store, "readwrite").objectStore(store).put(value);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+function dbDelete(store, id) {
+  return new Promise((resolve, reject) => {
+    const r = tx(store, "readwrite").objectStore(store).delete(id);
+    r.onsuccess = () => resolve();
+    r.onerror = () => reject(r.error);
+  });
+}
+function dbClear(store) {
+  return new Promise((resolve, reject) => {
+    const r = tx(store, "readwrite").objectStore(store).clear();
+    r.onsuccess = () => resolve();
+    r.onerror = () => reject(r.error);
+  });
+}
+
+/* ---------- Atomic multi-store transactions ---------- */
+async function runTx(stores, mode, fn) {
+  return new Promise((resolve, reject) => {
+    const t = tx(stores, mode);
+    const ops = stores.reduce((acc, s) => { acc[s] = t.objectStore(s); return acc; }, {});
+    let result;
+    Promise.resolve(fn(ops))
+      .then((r) => { result = r; })
+      .catch((e) => { try { t.abort(); } catch(_) {} reject(e); });
+    t.oncomplete = () => resolve(result);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error("Transaction aborted"));
+  });
+}
+
+function txGetAll(store) {
+  return new Promise((resolve, reject) => {
+    const r = store.getAll();
+    r.onsuccess = () => resolve(r.result || []);
+    r.onerror = () => reject(r.error);
+  });
+}
+function txGet(store, key) {
+  return new Promise((resolve, reject) => {
+    const r = store.get(key);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+function txAdd(store, value) {
+  return new Promise((resolve, reject) => {
+    const r = store.add(value);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+function txPut(store, value) {
+  return new Promise((resolve, reject) => {
+    const r = store.put(value);
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+
+/* ---------- Password hashing (PBKDF2-SHA256) ---------- */
+// We use the Web Crypto API. Stored hash format: "pbkdf2$iter$base64salt$base64hash".
+const PBKDF2_ITER = 150000;
+
+async function hashPassword(plain) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const keyMat = await crypto.subtle.importKey("raw", enc.encode(plain), { name: "PBKDF2" }, false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: PBKDF2_ITER, hash: "SHA-256" }, keyMat, 256);
+  return `pbkdf2$${PBKDF2_ITER}$${b64(salt)}$${b64(new Uint8Array(bits))}`;
+}
+
+async function verifyPassword(plain, stored) {
+  try {
+    const [scheme, iterStr, saltB64, hashB64] = stored.split("$");
+    if (scheme !== "pbkdf2") return false;
+    const iter = parseInt(iterStr, 10);
+    const salt = unb64(saltB64);
+    const expected = unb64(hashB64);
+    const enc = new TextEncoder();
+    const keyMat = await crypto.subtle.importKey("raw", enc.encode(plain), { name: "PBKDF2" }, false, ["deriveBits"]);
+    const bits = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", salt, iterations: iter, hash: "SHA-256" }, keyMat, expected.length * 8);
+    const got = new Uint8Array(bits);
+    if (got.length !== expected.length) return false;
+    let diff = 0;
+    for (let i = 0; i < got.length; i++) diff |= got[i] ^ expected[i];
+    return diff === 0;
+  } catch (_) { return false; }
+}
+
+function b64(arr) {
+  let s = "";
+  for (let i = 0; i < arr.length; i++) s += String.fromCharCode(arr[i]);
+  return btoa(s);
+}
+function unb64(s) {
+  const bin = atob(s);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+/* ---------- Initialization & seeding ---------- */
+async function ensureInit() {
+  const meta = await dbGet("meta", "initialized");
+  if (meta && meta.value) return;
+  // Seed default admin
+  const adminPw = await hashPassword("ChangeMe123!");
+  await dbAdd("users", {
+    username: "admin",
+    full_name: "System Administrator",
+    password_hash: adminPw,
+    role: ROLES.ADMIN,
+    is_active: true,
+    created_at: new Date().toISOString(),
+    last_login_at: null,
+  });
+  await dbPut("meta", { key: "initialized", value: true });
+  await dbPut("meta", { key: "schema_version", value: 1 });
+}
+
+/* ---------- Audit log ---------- */
+async function logAudit(opts) {
+  const row = {
+    timestamp: new Date().toISOString(),
+    user_id: opts.user?.id ?? null,
+    username: opts.user?.username ?? "system",
+    action: opts.action,
+    entity_type: opts.entity_type ?? null,
+    entity_id: opts.entity_id ?? null,
+    plate_id: opts.plate_id ?? null,
+    details: opts.details ?? "",
+  };
+  if (opts._store) {
+    return txAdd(opts._store, row);
+  }
+  return dbAdd("audit_logs", row);
+}
+
+/* ---------- Auth ---------- */
+let currentUser = null;
+
+async function authenticate(username, password) {
+  const users = await dbAll("users");
+  const u = users.find(x => x.username === username && x.is_active);
+  if (u && await verifyPassword(password, u.password_hash)) {
+    u.last_login_at = new Date().toISOString();
+    await dbPut("users", u);
+    await logAudit({ user: u, action: "LOGIN", entity_type: "User", entity_id: u.id, details: `User ${u.username} logged in` });
+    return { id: u.id, username: u.username, full_name: u.full_name, role: u.role };
+  }
+  await logAudit({ user: null, action: "LOGIN_FAILED", entity_type: "User", details: `Failed login for username='${username}'` });
+  return null;
+}
+
+function hasPermission(action, role) {
+  role = role || currentUser?.role;
+  if (!role) return false;
+  return PERMISSIONS[action]?.[role] === true;
+}
+
+async function logout() {
+  if (currentUser) {
+    await logAudit({ user: currentUser, action: "LOGOUT", entity_type: "User", entity_id: currentUser.id, details: `User ${currentUser.username} logged out` });
+  }
+  currentUser = null;
+  sessionStorage.removeItem("pims_user");
+  render();
+}
+
+/* ---------- Helpers ---------- */
+function fmtKg(kg) {
+  if (kg == null) return "-";
+  if (kg >= 1000) return (kg/1000).toLocaleString(undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + " t";
+  return kg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kg";
+}
+function fmtNum(n, digits=2) {
+  if (n == null) return "-";
+  return Number(n).toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+function fmtMoney(v) {
+  if (v == null) return "-";
+  return "₹ " + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtDims(t, w, l) {
+  if (w == null || l == null) return `${t} mm × (irregular)`;
+  return `${t} × ${w} × ${l} mm`;
+}
+function fmtDateISO(d) {
+  if (!d) return "-";
+  return new Date(d).toISOString().slice(0, 10);
+}
+function fmtDateTimeISO(d) {
+  if (!d) return "-";
+  return new Date(d).toISOString().replace("T", " ").slice(0, 19);
+}
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+
+function statusBadge(status) {
+  const labels = {
+    IN_STOCK: "🟢 In Stock",
+    PARTIALLY_USED: "🟡 Partially Used",
+    FULLY_UTILIZED: "⚫ Fully Utilized",
+    SCRAPPED: "🔴 Scrapped",
+    AVAILABLE: "🟢 Available",
+    CONSUMED: "⚫ Consumed",
+  };
+  return `<span class="badge badge-${status}">${labels[status] || status}</span>`;
+}
+
+function escHtml(s) {
+  if (s == null) return "";
+  return String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
+function estimateWeightKg(t, w, l, qty=1) {
+  return t * w * l * qty * STEEL_DENSITY;
+}
+
+function toast(msg, type="info") {
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById("toast-container").appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+async function modal(opts) {
+  return new Promise((resolve) => {
+    const root = document.getElementById("modal-root");
+    root.innerHTML = `
+      <div class="modal-overlay">
+        <div class="modal">
+          <h2>${escHtml(opts.title || "Confirm")}</h2>
+          <div>${opts.body || ""}</div>
+          <div class="actions">
+            ${opts.cancelText !== null ? `<button id="m-cancel">${escHtml(opts.cancelText || "Cancel")}</button>` : ""}
+            <button class="primary" id="m-ok">${escHtml(opts.okText || "OK")}</button>
+          </div>
+        </div>
+      </div>`;
+    const close = (val) => { root.innerHTML = ""; resolve(val); };
+    root.querySelector("#m-ok").onclick = () => close(true);
+    const c = root.querySelector("#m-cancel");
+    if (c) c.onclick = () => close(false);
+    root.querySelector(".modal-overlay").onclick = (e) => {
+      if (e.target.classList.contains("modal-overlay")) close(false);
+    };
+  });
+}
+
+/* ---------- Plate code generator ---------- */
+async function nextPlateCode(when) {
+  const year = (when ? new Date(when) : new Date()).getFullYear();
+  const prefix = `PL-${year}-`;
+  const plates = await dbAll("plates");
+  let max = 0;
+  for (const p of plates) {
+    if (p.plate_code && p.plate_code.startsWith(prefix)) {
+      const seq = parseInt(p.plate_code.slice(prefix.length), 10);
+      if (!isNaN(seq) && seq > max) max = seq;
+    }
+  }
+  return `${prefix}${String(max + 1).padStart(4, "0")}`;
+}
+
+/* ---------- Master data ---------- */
+async function getOrCreateSupplier(name) {
+  name = name.trim();
+  const all = await dbAll("suppliers");
+  const found = all.find(s => s.name.toLowerCase() === name.toLowerCase());
+  if (found) return found;
+  const id = await dbAdd("suppliers", { name, contact_person: "", phone: "", email: "", address: "", created_at: new Date().toISOString() });
+  return { id, name };
+}
+async function getOrCreateCustomer(name) {
+  name = name.trim();
+  const all = await dbAll("customers");
+  const found = all.find(c => c.name.toLowerCase() === name.toLowerCase());
+  if (found) return found;
+  const id = await dbAdd("customers", { name, project_code: "", contact_person: "", phone: "", email: "", created_at: new Date().toISOString() });
+  return { id, name };
+}
+
+/* ---------- Plate operations ---------- */
+async function createPlate(data, files) {
+  // Atomic: write plate + initial remnant + audit + (optionally) docs
+  const supplier = await getOrCreateSupplier(data.supplier_name);
+  const plateCode = await nextPlateCode(data.purchase_date);
+  let plateId, remnantId;
+  await runTx(["plates", "remnants", "audit_logs"], "readwrite", async (s) => {
+    const plate = {
+      plate_code: plateCode,
+      purchase_date: data.purchase_date,
+      supplier_id: supplier.id,
+      supplier_name: supplier.name,
+      batch_no: data.batch_no.trim(),
+      heat_no: data.heat_no.trim(),
+      material_grade: data.material_grade.trim(),
+      specification: (data.specification || "").trim(),
+      thickness_mm: +data.thickness_mm,
+      width_mm: +data.width_mm,
+      length_mm: +data.length_mm,
+      weight_kg: +data.weight_kg,
+      mtc_ref_no: (data.mtc_ref_no || "").trim(),
+      ut_ref_no: (data.ut_ref_no || "").trim(),
+      spectro_ref_no: (data.spectro_ref_no || "").trim(),
+      cost_per_kg: data.cost_per_kg ?? null,
+      cost_total: data.cost_total ?? null,
+      location: (data.location || "").trim(),
+      status: STATUS.IN_STOCK,
+      notes: (data.notes || "").trim(),
+      created_at: new Date().toISOString(),
+      created_by_id: currentUser.id,
+      created_by_username: currentUser.username,
+    };
+    plateId = await txAdd(s.plates, plate);
+    remnantId = await txAdd(s.remnants, {
+      plate_id: plateId,
+      parent_remnant_id: null,
+      shape: "RECT",
+      thickness_mm: plate.thickness_mm,
+      width_mm: plate.width_mm,
+      length_mm: plate.length_mm,
+      area_mm2: plate.width_mm * plate.length_mm,
+      weight_kg: plate.weight_kg,
+      location: plate.location,
+      status: "AVAILABLE",
+      notes: "",
+      created_at: new Date().toISOString(),
+      closed_at: null,
+    });
+    await logAudit({
+      _store: s.audit_logs, user: currentUser, action: "PLATE_CREATED",
+      entity_type: "Plate", entity_id: plateId, plate_id: plateId,
+      details: `Plate ${plateCode} registered: heat=${plate.heat_no} batch=${plate.batch_no} grade=${plate.material_grade} ${plate.thickness_mm}×${plate.width_mm}×${plate.length_mm} mm, ${plate.weight_kg.toFixed(2)} kg from supplier ${supplier.name}`,
+    });
+  });
+  // Save documents (separate tx — files can be large, we don't want to hold the main tx)
+  for (const fileEntry of files || []) {
+    if (!fileEntry.file) continue;
+    await saveDocument(plateId, fileEntry.type, fileEntry.file, fileEntry.description);
+  }
+  return { plateId, plateCode };
+}
+
+async function saveDocument(plateId, docType, file, description="") {
+  const dataUrl = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+  const doc = {
+    plate_id: plateId,
+    doc_type: docType,
+    data_url: dataUrl,
+    original_filename: file.name,
+    file_size_bytes: file.size,
+    mime_type: file.type || "application/octet-stream",
+    uploaded_at: new Date().toISOString(),
+    uploaded_by_id: currentUser.id,
+    uploaded_by_username: currentUser.username,
+    description: description || "",
+  };
+  const id = await dbAdd("documents", doc);
+  await logAudit({
+    user: currentUser, action: "DOCUMENT_UPLOADED",
+    entity_type: "Document", entity_id: id, plate_id: plateId,
+    details: `${docType} uploaded: ${file.name}`,
+  });
+  return id;
+}
+
+async function recomputePlateStatus(plateStore, remnantStore, plateId) {
+  const plate = await txGet(plateStore, plateId);
+  if (!plate) return;
+  const all = await txGetAll(remnantStore);
+  const rems = all.filter(r => r.plate_id === plateId);
+  if (rems.length === 0) {
+    plate.status = STATUS.IN_STOCK;
+    await txPut(plateStore, plate);
+    return;
+  }
+  const anyConsumed = rems.some(r => r.status === "CONSUMED");
+  const anyAvail = rems.some(r => r.status === "AVAILABLE");
+  const anyScrap = rems.some(r => r.status === "SCRAPPED");
+  const allScrap = rems.every(r => r.status === "SCRAPPED");
+  let s;
+  if (allScrap) s = STATUS.SCRAPPED;
+  else if (!anyAvail && anyConsumed) s = STATUS.FULL;
+  else if (anyConsumed && anyAvail) s = STATUS.PARTIAL;
+  else if (anyScrap) s = STATUS.PARTIAL;
+  else s = STATUS.IN_STOCK;
+  if (plate.status !== s) {
+    plate.status = s;
+    await txPut(plateStore, plate);
+  }
+}
+
+/* ---------- Cut geometry ---------- */
+// Legacy corner-cut helper (kept for backward compatibility with old data,
+// but issueCut now uses computeLeftoversAt with explicit offsets).
+function computeLeftoversRect(remW, remL, cutW, cutL) {
+  // Layout A: split horizontally first
+  const a1 = [remW - cutW, cutL];
+  const a2 = [remW, remL - cutL];
+  const aMax = Math.max(a1[0]*a1[1], a2[0]*a2[1]);
+  // Layout B: split vertically first
+  const b1 = [remW - cutW, remL];
+  const b2 = [cutW, remL - cutL];
+  const bMax = Math.max(b1[0]*b1[1], b2[0]*b2[1]);
+  const chosen = aMax >= bMax ? [a1, a2] : [b1, b2];
+  return chosen
+    .map(([w, l]) => [Math.round(w*100)/100, Math.round(l*100)/100])
+    .filter(([w, l]) => w > 0.5 && l > 0.5);
+}
+
+// Generalized: a cut of size (cw × cl) placed at offset (cx, cy) inside a
+// parent rectangle (W × L). Returns up to 4 leftover rectangles as
+// { x, y, w, l } objects (mm, with x,y being top-left in plate coordinates).
+// Picks the layout (horizontal-first vs vertical-first split) that maximizes
+// the largest single leftover piece — same heuristic as before, generalized
+// to any cut position.
+function computeLeftoversAt(W, L, cw, cl, cx, cy) {
+  // Clamp the cut into the parent (defensive)
+  cx = Math.max(0, Math.min(cx, W - cw));
+  cy = Math.max(0, Math.min(cy, L - cl));
+
+  // Layout A: horizontal band at y=cy..cy+cl spanning the full width.
+  // Top and bottom bands stay full width; left/right strips are inside the band.
+  const A = [
+    { x: 0,        y: 0,        w: W,            l: cy        },
+    { x: 0,        y: cy + cl,  w: W,            l: L - cy - cl },
+    { x: 0,        y: cy,       w: cx,           l: cl        },
+    { x: cx + cw,  y: cy,       w: W - cx - cw,  l: cl        },
+  ].filter(r => r.w > 0.5 && r.l > 0.5);
+
+  // Layout B: vertical band at x=cx..cx+cw spanning the full length.
+  const B = [
+    { x: 0,        y: 0,        w: cx,           l: L         },
+    { x: cx + cw,  y: 0,        w: W - cx - cw,  l: L         },
+    { x: cx,       y: 0,        w: cw,           l: cy        },
+    { x: cx,       y: cy + cl,  w: cw,           l: L - cy - cl },
+  ].filter(r => r.w > 0.5 && r.l > 0.5);
+
+  const aMax = Math.max(0, ...A.map(r => r.w * r.l));
+  const bMax = Math.max(0, ...B.map(r => r.w * r.l));
+  const chosen = aMax >= bMax ? A : B;
+  return chosen.map(r => ({
+    x: Math.round(r.x * 100) / 100,
+    y: Math.round(r.y * 100) / 100,
+    w: Math.round(r.w * 100) / 100,
+    l: Math.round(r.l * 100) / 100,
+  }));
+}
+
+async function issueCut(opts) {
+  const customer = await getOrCreateCustomer(opts.customer_name);
+  let cutId;
+  await runTx(["plates", "remnants", "cuts", "audit_logs"], "readwrite", async (s) => {
+    const remnant = await txGet(s.remnants, opts.remnant_id);
+    if (!remnant) throw new Error("Remnant not found.");
+    if (remnant.status !== "AVAILABLE") throw new Error(`Remnant #${remnant.id} is not available (status=${remnant.status}).`);
+    const plate = await txGet(s.plates, remnant.plate_id);
+    if (!plate) throw new Error("Plate not found.");
+
+    const cutT = +opts.cut_thickness_mm;
+    const cutW = +opts.cut_width_mm;
+    const cutL = +opts.cut_length_mm;
+    const qty  = +opts.cut_quantity;
+
+    let cutWeight = +opts.cut_weight_kg;
+    if (!cutWeight || cutWeight <= 0) {
+      cutWeight = estimateWeightKg(cutT, cutW, cutL, qty);
+    }
+    if (cutWeight > remnant.weight_kg + 0.01) {
+      throw new Error(`Cut weight ${cutWeight.toFixed(2)} kg exceeds remnant weight ${remnant.weight_kg.toFixed(2)} kg.`);
+    }
+
+    // --- Determine the cut block dimensions inside the source remnant ---
+    // For RECT remnants we treat the cut as ONE block of size (blockW × blockL),
+    // optionally laying multiple identical pieces side-by-side along width.
+    // The user can override block placement (offset_x, offset_y) and orientation
+    // via the visual nest planner. If no offset is given, default to corner (0,0).
+    let blockW = cutW * qty;
+    let blockL = cutL;
+    let remW = remnant.width_mm, remL = remnant.length_mm;
+
+    // If user specifies orientation explicitly (from the nest planner), use it.
+    let orientation = opts.orientation || "auto"; // "auto" | "wxl" | "lxw"
+    if (orientation === "lxw") { blockW = cutW; blockL = cutL * qty; }
+    else if (orientation === "auto") {
+      // Auto: side-by-side along width; if it doesn't fit, stack along length.
+      if (remW != null && remL != null) {
+        if (blockW > remW + 0.5 && blockL <= remW + 0.5) {
+          blockW = cutW; blockL = cutL * qty;
+          orientation = "lxw";
+        } else {
+          orientation = "wxl";
+        }
+        // If still doesn't fit, try rotating the remnant frame
+        if (!(blockW <= remW + 0.5 && blockL <= remL + 0.5)) {
+          [remW, remL] = [remL, remW];
+        }
+      }
+    }
+
+    // Default offset = corner. If caller provided one (from the nest UI), use it.
+    let offX = (opts.offset_x_mm != null) ? +opts.offset_x_mm : 0;
+    let offY = (opts.offset_y_mm != null) ? +opts.offset_y_mm : 0;
+
+    // Validate fit
+    if (remnant.shape === "RECT" && remW != null && remL != null) {
+      if (blockW > remW + 0.5 || blockL > remL + 0.5) {
+        throw new Error(
+          `Cut block ${blockW}×${blockL} mm does not fit inside remnant ${remW}×${remL} mm.`
+        );
+      }
+      // Clamp offset so the block stays inside
+      offX = Math.max(0, Math.min(offX, remW - blockW));
+      offY = Math.max(0, Math.min(offY, remL - blockL));
+    }
+
+    const cut = {
+      plate_id: plate.id,
+      source_remnant_id: remnant.id,
+      customer_id: customer.id,
+      customer_name: customer.name,
+      project_name: (opts.project_name || "").trim(),
+      work_order_no: (opts.work_order_no || "").trim(),
+      issue_date: opts.issue_date,
+      cut_thickness_mm: cutT,
+      cut_width_mm: cutW,
+      cut_length_mm: cutL,
+      cut_quantity: qty,
+      cut_weight_kg: cutWeight,
+      // --- Nest plan info (relative to source remnant frame) ---
+      block_w_mm: blockW,
+      block_l_mm: blockL,
+      offset_x_mm: offX,
+      offset_y_mm: offY,
+      orientation: orientation,
+      operator_id: opts.operator_user_id,
+      operator_username: opts.operator_username,
+      operator_name_text: (opts.operator_name_text || "").trim(),
+      notes: (opts.notes || "").trim(),
+      created_at: new Date().toISOString(),
+    };
+    cutId = await txAdd(s.cuts, cut);
+
+    // Mark source remnant consumed
+    remnant.status = "CONSUMED";
+    remnant.closed_at = new Date().toISOString();
+    await txPut(s.remnants, remnant);
+
+    // Generate leftover remnants (RECT only, with positions for visualization)
+    const summary = [];
+    if (remnant.shape === "RECT" && remW != null && remL != null) {
+      const leftovers = computeLeftoversAt(remW, remL, blockW, blockL, offX, offY);
+      for (const piece of leftovers) {
+        const isTinySliver = opts.auto_scrap_tiny && (piece.w < 50 || piece.l < 50);
+        await txAdd(s.remnants, {
+          plate_id: plate.id,
+          parent_remnant_id: remnant.id,
+          shape: "RECT",
+          thickness_mm: remnant.thickness_mm,
+          width_mm: piece.w, length_mm: piece.l,
+          area_mm2: piece.w * piece.l,
+          weight_kg: estimateWeightKg(remnant.thickness_mm, piece.w, piece.l),
+          location: remnant.location,
+          status: isTinySliver ? "SCRAPPED" : "AVAILABLE",
+          notes: isTinySliver ? "Auto-scrapped sliver (<50 mm side)" : "",
+          // Position relative to the source remnant (for visualization)
+          parent_offset_x_mm: piece.x,
+          parent_offset_y_mm: piece.y,
+          created_at: new Date().toISOString(),
+          closed_at: isTinySliver ? new Date().toISOString() : null,
+        });
+        summary.push((isTinySliver ? "scrap " : "") + `${piece.w}×${piece.l}`);
+      }
+    }
+
+    await recomputePlateStatus(s.plates, s.remnants, plate.id);
+    await logAudit({
+      _store: s.audit_logs, user: currentUser, action: "CUT_ISSUED",
+      entity_type: "Cut", entity_id: cutId, plate_id: plate.id,
+      details: `Cut from plate ${plate.plate_code} (heat ${plate.heat_no}, remnant #${remnant.id}): ${qty}× ${cutT}×${cutW}×${cutL} mm = ${cutWeight.toFixed(2)} kg → customer '${customer.name}' (WO: ${cut.work_order_no || "-"}). Block ${blockW}×${blockL} @ (${offX},${offY}). Leftovers: ${summary.join(", ") || "none"}`,
+    });
+  });
+  return cutId;
+}
+
+async function scrapRemnant(remnantId, reason="") {
+  await runTx(["plates", "remnants", "audit_logs"], "readwrite", async (s) => {
+    const r = await txGet(s.remnants, remnantId);
+    if (!r) throw new Error("Remnant not found.");
+    if (r.status !== "AVAILABLE") throw new Error(`Cannot scrap remnant with status=${r.status}.`);
+    r.status = "SCRAPPED";
+    r.closed_at = new Date().toISOString();
+    r.notes = (r.notes || "") + (reason ? `\nScrapped: ${reason}` : "\nScrapped");
+    await txPut(s.remnants, r);
+    await recomputePlateStatus(s.plates, s.remnants, r.plate_id);
+    await logAudit({
+      _store: s.audit_logs, user: currentUser, action: "REMNANT_SCRAPPED",
+      entity_type: "Remnant", entity_id: r.id, plate_id: r.plate_id,
+      details: `Remnant #${r.id} marked SCRAPPED. Reason: ${reason || "(none)"}`,
+    });
+  });
+}
+
+/* ---------- Delete a plate (admin only — gated at UI and service level) ---------- */
+// Removes the plate, all its remnants, cuts, and documents, in one atomic
+// transaction. The audit trail is PRESERVED — a final PLATE_DELETED audit
+// row summarises what was destroyed, so traceability survives deletion.
+async function deletePlate(plateId) {
+  // Defense in depth: re-check permission inside the service even though the
+  // UI button is hidden. This survives anyone tampering with the HTML.
+  if (!hasPermission("delete_plate")) {
+    throw new Error("Permission denied: only admin can delete plates.");
+  }
+  await runTx(["plates", "remnants", "cuts", "documents", "audit_logs"], "readwrite", async (s) => {
+    const plate = await txGet(s.plates, plateId);
+    if (!plate) throw new Error("Plate not found.");
+
+    const allRems = await txGetAll(s.remnants);
+    const remsToDelete = allRems.filter(r => r.plate_id === plateId);
+    const allCuts = await txGetAll(s.cuts);
+    const cutsToDelete = allCuts.filter(c => c.plate_id === plateId);
+    const allDocs = await txGetAll(s.documents);
+    const docsToDelete = allDocs.filter(d => d.plate_id === plateId);
+
+    // Capture summary before destruction for the audit row
+    const summary = (
+      `Deleted plate ${plate.plate_code} (heat ${plate.heat_no}, batch ${plate.batch_no}, ` +
+      `${plate.material_grade}, ${plate.thickness_mm}×${plate.width_mm}×${plate.length_mm} mm, ` +
+      `${plate.weight_kg.toFixed(2)} kg, supplier ${plate.supplier_name}). ` +
+      `Removed: ${remsToDelete.length} remnant(s), ${cutsToDelete.length} cut(s), ${docsToDelete.length} document(s). ` +
+      `Audit history for this plate is preserved.`
+    );
+
+    // Delete cascading data
+    for (const r of remsToDelete) {
+      await new Promise((resolve, reject) => {
+        const req = s.remnants.delete(r.id);
+        req.onsuccess = resolve; req.onerror = () => reject(req.error);
+      });
+    }
+    for (const c of cutsToDelete) {
+      await new Promise((resolve, reject) => {
+        const req = s.cuts.delete(c.id);
+        req.onsuccess = resolve; req.onerror = () => reject(req.error);
+      });
+    }
+    for (const d of docsToDelete) {
+      await new Promise((resolve, reject) => {
+        const req = s.documents.delete(d.id);
+        req.onsuccess = resolve; req.onerror = () => reject(req.error);
+      });
+    }
+    await new Promise((resolve, reject) => {
+      const req = s.plates.delete(plateId);
+      req.onsuccess = resolve; req.onerror = () => reject(req.error);
+    });
+
+    await logAudit({
+      _store: s.audit_logs, user: currentUser, action: "PLATE_DELETED",
+      entity_type: "Plate", entity_id: plateId, plate_id: plateId,
+      details: summary,
+    });
+  });
+}
+
+/* ---------- Backup / restore ---------- */
+async function exportFullDB() {
+  const data = {};
+  for (const store of STORES) {
+    if (store === "meta") {
+      data[store] = await dbAll(store);
+    } else {
+      data[store] = await dbAll(store);
+    }
+  }
+  data._exported_at = new Date().toISOString();
+  data._app = "PIMS";
+  data._schema = 1;
+  return data;
+}
+
+async function importFullDB(json) {
+  // Defense in depth: refuse at the data-layer level too, not just the UI.
+  if (!hasPermission("restore_data")) {
+    throw new Error("Permission denied: only admin can restore from backup.");
+  }
+  if (!json || json._app !== "PIMS") throw new Error("Not a PIMS backup file.");
+  // Wipe everything
+  for (const store of STORES) await dbClear(store);
+  for (const store of STORES) {
+    const rows = json[store] || [];
+    for (const row of rows) {
+      // For non-meta stores, drop the id and let autoIncrement preserve it via put
+      if (store === "meta") {
+        await dbPut(store, row);
+      } else {
+        // Use put so id is preserved
+        await dbPut(store, row);
+      }
+    }
+  }
+  await dbPut("meta", { key: "initialized", value: true });
+}
+
+/* ---------- Sample seeding (optional, used from Admin) ---------- */
+async function seedSampleData() {
+  const plateCount = (await dbAll("plates")).length;
+  if (plateCount > 0) {
+    toast("Plates already exist — sample data not added.", "warning");
+    return;
+  }
+  // Demo users
+  const demoUsers = [
+    { username: "storekeeper", full_name: "Ramesh Kumar (Store Keeper)", role: "store_keeper", pw: "Storekeeper1!" },
+    { username: "viewer",      full_name: "QA Inspector",                role: "viewer",        pw: "Viewer1234!" },
+  ];
+  const allUsers = await dbAll("users");
+  for (const du of demoUsers) {
+    if (!allUsers.find(u => u.username === du.username)) {
+      await dbAdd("users", {
+        username: du.username, full_name: du.full_name,
+        password_hash: await hashPassword(du.pw),
+        role: du.role, is_active: true,
+        created_at: new Date().toISOString(), last_login_at: null,
+      });
+    }
+  }
+
+  const today = new Date();
+  const daysAgo = (n) => { const d = new Date(today); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); };
+
+  const plates = [
+    { purchase_date: daysAgo(60), supplier_name: "Tata Steel BSL",
+      batch_no: "B2024-A105", heat_no: "H50231",
+      material_grade: "SA 516 Gr 70", specification: "ASTM A516 Gr 70 N, NACE MR0175",
+      thickness_mm: 16, width_mm: 2500, length_mm: 6000, weight_kg: 1884.0,
+      mtc_ref_no: "MTC/2024/00231", ut_ref_no: "UT/2024/00102",
+      spectro_ref_no: "SPEC/2024/00231",
+      cost_per_kg: 75, location: "Yard-A / Rack-3 / Bay-12",
+      notes: "Pressure vessel material, NACE compliant" },
+    { purchase_date: daysAgo(45), supplier_name: "JSW Steel",
+      batch_no: "B2024-J412", heat_no: "H72109",
+      material_grade: "IS 2062 E250", specification: "IS 2062 E250 BR",
+      thickness_mm: 12, width_mm: 2000, length_mm: 6000, weight_kg: 1130.4,
+      mtc_ref_no: "JSW/MTC/9921", ut_ref_no: "",
+      spectro_ref_no: "JSW/SPEC/9921",
+      cost_per_kg: 68, location: "Yard-B / Rack-1 / Bay-04",
+      notes: "Structural steel for fabrication" },
+    { purchase_date: daysAgo(30), supplier_name: "SAIL",
+      batch_no: "B2024-S889", heat_no: "H88445",
+      material_grade: "SA 387 Gr 11 Cl 2", specification: "ASTM A387 Gr 11 Cl 2 (1.25Cr-0.5Mo)",
+      thickness_mm: 25, width_mm: 2200, length_mm: 5000, weight_kg: 2158.75,
+      mtc_ref_no: "SAIL/MTC/55321", ut_ref_no: "SAIL/UT/22118",
+      spectro_ref_no: "SAIL/SPEC/55321",
+      cost_per_kg: 92, location: "Yard-A / Rack-7 / Bay-21",
+      notes: "Cr-Mo plate for HT service" },
+    { purchase_date: daysAgo(15), supplier_name: "Tata Steel BSL",
+      batch_no: "B2024-A222", heat_no: "H50451",
+      material_grade: "SA 516 Gr 70", specification: "ASTM A516 Gr 70 N",
+      thickness_mm: 16, width_mm: 2500, length_mm: 6000, weight_kg: 1884.0,
+      mtc_ref_no: "MTC/2024/00554", ut_ref_no: "UT/2024/00301",
+      spectro_ref_no: "SPEC/2024/00554",
+      cost_per_kg: 76.5, location: "Yard-A / Rack-3 / Bay-13", notes: "" },
+    { purchase_date: daysAgo(5), supplier_name: "Posco India",
+      batch_no: "B2024-P77", heat_no: "H99001",
+      material_grade: "SS 316L", specification: "ASTM A240 Type 316L",
+      thickness_mm: 8, width_mm: 1500, length_mm: 3000, weight_kg: 282.6,
+      mtc_ref_no: "POSCO/MTC/3344", ut_ref_no: "",
+      spectro_ref_no: "POSCO/SPEC/3344",
+      cost_per_kg: 280, location: "Yard-C / Rack-2 / Bay-08",
+      notes: "Stainless — store separately to avoid carbon contamination" },
+  ];
+  const created = [];
+  for (const p of plates) {
+    const r = await createPlate(p, []);
+    created.push(r);
+  }
+
+  const cuts = [
+    { idx: 0, customer: "Reliance Industries Ltd", project: "Hazira VGO Hydrotreater", wo: "WO-2024-0455", t: 16, w: 1500, l: 3000, q: 1, days: 50 },
+    { idx: 0, customer: "Reliance Industries Ltd", project: "Hazira VGO Hydrotreater", wo: "WO-2024-0455", t: 16, w: 800,  l: 1200, q: 2, days: 40 },
+    { idx: 1, customer: "Larsen & Toubro",          project: "L&T Hazira Yard",        wo: "WO-2024-0512", t: 12, w: 2000, l: 3000, q: 1, days: 30 },
+    { idx: 2, customer: "BHEL Trichy",              project: "Reformer Project",       wo: "WO-2024-0601", t: 25, w: 1500, l: 2500, q: 1, days: 20 },
+    { idx: 3, customer: "Reliance Industries Ltd", project: "Hazira VGO Hydrotreater", wo: "WO-2024-0455", t: 16, w: 2000, l: 3000, q: 1, days: 10 },
+  ];
+  for (const c of cuts) {
+    // Find the most recently created AVAILABLE remnant for this plate
+    const allRems = await dbAll("remnants");
+    const candidates = allRems.filter(r => r.plate_id === created[c.idx].plateId && r.status === "AVAILABLE");
+    candidates.sort((a, b) => b.id - a.id);
+    if (!candidates.length) continue;
+    try {
+      await issueCut({
+        remnant_id: candidates[0].id,
+        customer_name: c.customer, project_name: c.project, work_order_no: c.wo,
+        issue_date: daysAgo(c.days),
+        cut_thickness_mm: c.t, cut_width_mm: c.w, cut_length_mm: c.l, cut_quantity: c.q,
+        cut_weight_kg: null,
+        operator_user_id: currentUser.id, operator_username: currentUser.username,
+        operator_name_text: "", notes: "Demo cut", auto_scrap_tiny: true,
+      });
+    } catch (e) { console.warn("Sample cut skipped:", e.message); }
+  }
+  toast("Sample data added.", "success");
+}
+
+/* ---------- Nest planner (SVG with drag-to-position) ---------- */
+// Renders an interactive top-down view of the source remnant with the cut
+// block positioned at (offX, offY) and live-computed leftover rectangles.
+// `onChange({offX, offY, blockW, blockL, orientation})` fires whenever the user
+// drags the cut or hits a preset position.
+function renderNestPlanner(container, opts) {
+  const {
+    rem,           // {width_mm, length_mm}
+    cutW, cutL, qty,
+    onChange,
+  } = opts;
+
+  let orientation = opts.orientation || "auto";
+  let blockW, blockL;
+
+  function applyOrientation() {
+    if (orientation === "lxw") { blockW = cutW; blockL = cutL * qty; }
+    else if (orientation === "wxl") { blockW = cutW * qty; blockL = cutL; }
+    else {
+      // auto: try side-by-side first
+      blockW = cutW * qty; blockL = cutL;
+      if (blockW > rem.width_mm + 0.5 && cutL * qty <= rem.width_mm + 0.5) {
+        blockW = cutW; blockL = cutL * qty; orientation = "lxw";
+      } else { orientation = "wxl"; }
+    }
+  }
+  applyOrientation();
+
+  // Initial position: top-left corner
+  let offX = (opts.offX != null) ? opts.offX : 0;
+  let offY = (opts.offY != null) ? opts.offY : 0;
+
+  function clamp() {
+    offX = Math.max(0, Math.min(offX, rem.width_mm - blockW));
+    offY = Math.max(0, Math.min(offY, rem.length_mm - blockL));
+  }
+  clamp();
+
+  function fits() { return blockW <= rem.width_mm + 0.5 && blockL <= rem.length_mm + 0.5; }
+
+  function notify() {
+    if (onChange) onChange({ offX, offY, blockW, blockL, orientation });
+  }
+
+  function repaint() {
+    // Choose a viewBox that scales to fit nicely. We use the actual mm coords
+    // as the SVG coordinate system (1 unit = 1 mm) so all measurements are
+    // intuitive; CSS scales the whole thing to fit the container width.
+    // Add a small margin for axis labels.
+    const margin = 80; // mm of padding around plate
+    const vbW = rem.width_mm + margin * 2;
+    const vbH = rem.length_mm + margin * 2;
+    // Compute an on-screen height proportional to width (cap at 600 px)
+    const containerW = container.clientWidth || 640;
+    const ratio = vbH / vbW;
+    const svgHeight = Math.min(600, Math.max(280, containerW * ratio));
+
+    // Compute leftovers
+    const fitOk = fits();
+    const leftovers = fitOk ? computeLeftoversAt(rem.width_mm, rem.length_mm, blockW, blockL, offX, offY) : [];
+
+    const fmt = (n) => Math.round(n);
+
+    // Decide font sizing for SVG labels (scales with mm scale)
+    const labelFontMm = Math.max(40, Math.min(rem.width_mm, rem.length_mm) * 0.025);
+    const smallFontMm = labelFontMm * 0.75;
+
+    let svg = `<svg class="nest-svg" viewBox="0 0 ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet" style="height: ${svgHeight}px;" role="img" aria-label="Cut nest plan">`;
+
+    // Plate background (the source remnant)
+    svg += `<rect class="plate-bg" x="${margin}" y="${margin}" width="${rem.width_mm}" height="${rem.length_mm}" rx="4" />`;
+
+    // Axis labels — width along top, length along left side
+    svg += `<text class="axis-text" x="${margin + rem.width_mm/2}" y="${margin - 12}" text-anchor="middle" font-size="${smallFontMm}">Width: ${fmt(rem.width_mm)} mm →</text>`;
+    svg += `<text class="axis-text" x="${margin - 14}" y="${margin + rem.length_mm/2}" text-anchor="middle" transform="rotate(-90, ${margin - 14}, ${margin + rem.length_mm/2})" font-size="${smallFontMm}">Length: ${fmt(rem.length_mm)} mm ↓</text>`;
+
+    // Leftovers (non-scrap) drawn first so cut block paints over them
+    for (const piece of leftovers) {
+      const isScrap = (piece.w < 50 || piece.l < 50);
+      const cls = isScrap ? "scrap" : "leftover";
+      const tcls = isScrap ? "scrap-text" : "leftover-text";
+      svg += `<rect class="${cls}" x="${margin + piece.x}" y="${margin + piece.y}" width="${piece.w}" height="${piece.l}" />`;
+      // Only label if there's room
+      if (piece.w > 200 && piece.l > 80) {
+        svg += `<text class="${tcls}" x="${margin + piece.x + piece.w/2}" y="${margin + piece.y + piece.l/2}" text-anchor="middle" dominant-baseline="middle" font-size="${labelFontMm}">${fmt(piece.w)} × ${fmt(piece.l)}${isScrap ? " ⚠" : ""}</text>`;
+      } else if (piece.w > 80 && piece.l > 30) {
+        svg += `<text class="${tcls}" x="${margin + piece.x + piece.w/2}" y="${margin + piece.y + piece.l/2}" text-anchor="middle" dominant-baseline="middle" font-size="${smallFontMm}">${fmt(piece.w)}×${fmt(piece.l)}</text>`;
+      }
+    }
+
+    // Cut block
+    if (fitOk) {
+      svg += `<rect class="cut-block" id="nest-cut-block" x="${margin + offX}" y="${margin + offY}" width="${blockW}" height="${blockL}" rx="2" />`;
+      svg += `<text class="cut-text" x="${margin + offX + blockW/2}" y="${margin + offY + blockL/2}" dominant-baseline="middle" font-size="${labelFontMm}">CUT ${fmt(blockW)} × ${fmt(blockL)}${qty > 1 ? ` (${qty}×${fmt(cutW)}×${fmt(cutL)})` : ""}</text>`;
+      // Dimension tags showing offset from edges
+      if (offX > 50) {
+        svg += `<text class="axis-text" x="${margin + offX/2}" y="${margin + offY - 8}" text-anchor="middle" font-size="${smallFontMm}">${fmt(offX)} mm</text>`;
+      }
+      if (offY > 50) {
+        svg += `<text class="axis-text" x="${margin + offX - 8}" y="${margin + offY + blockL/2}" text-anchor="end" dominant-baseline="middle" font-size="${smallFontMm}">${fmt(offY)} mm</text>`;
+      }
+    } else {
+      // Show error overlay
+      svg += `<text x="${margin + rem.width_mm/2}" y="${margin + rem.length_mm/2}" text-anchor="middle" fill="#c0392b" font-size="${labelFontMm * 1.5}" font-weight="700">⚠ Cut does not fit</text>`;
+    }
+
+    svg += `</svg>`;
+
+    container.innerHTML = svg + `
+      <div class="nest-controls">
+        <span class="pos-input"><label style="margin:0;">Offset X (mm)</label><input type="number" id="nest-offx" min="0" step="1" value="${fmt(offX)}"></span>
+        <span class="pos-input"><label style="margin:0;">Offset Y (mm)</label><input type="number" id="nest-offy" min="0" step="1" value="${fmt(offY)}"></span>
+        <button type="button" class="preset-btn" data-preset="tl">Top-Left</button>
+        <button type="button" class="preset-btn" data-preset="tr">Top-Right</button>
+        <button type="button" class="preset-btn" data-preset="bl">Bottom-Left</button>
+        <button type="button" class="preset-btn" data-preset="br">Bottom-Right</button>
+        <button type="button" class="preset-btn" data-preset="center">Center</button>
+        <button type="button" class="preset-btn" data-preset="rotate">↻ Rotate cut</button>
+      </div>
+      <p class="nest-help">💡 <strong>Drag the dark blue cut block</strong> to position it anywhere on the plate. Green = available leftovers, pink = sub-50 mm slivers (auto-scrap). Numbers are in mm.</p>
+    `;
+
+    // Bind events
+    bindNestEvents();
+  }
+
+  function bindNestEvents() {
+    const svg = container.querySelector("svg");
+    const block = container.querySelector("#nest-cut-block");
+    const inX = container.querySelector("#nest-offx");
+    const inY = container.querySelector("#nest-offy");
+
+    if (block) {
+      let dragging = false;
+      let startMm = null, startOffset = null;
+
+      const getMmFromEvent = (e) => {
+        const pt = svg.createSVGPoint();
+        const ev = e.touches ? e.touches[0] : e;
+        pt.x = ev.clientX; pt.y = ev.clientY;
+        const ctm = svg.getScreenCTM();
+        if (!ctm) return null;
+        const local = pt.matrixTransform(ctm.inverse());
+        // Subtract margin to get coordinates relative to the plate origin
+        return { x: local.x - 80, y: local.y - 80 };
+      };
+
+      const onDown = (e) => {
+        e.preventDefault();
+        const m = getMmFromEvent(e);
+        if (!m) return;
+        dragging = true;
+        startMm = m;
+        startOffset = { x: offX, y: offY };
+        block.classList.add("dragging");
+      };
+      const onMove = (e) => {
+        if (!dragging) return;
+        e.preventDefault();
+        const m = getMmFromEvent(e);
+        if (!m) return;
+        offX = startOffset.x + (m.x - startMm.x);
+        offY = startOffset.y + (m.y - startMm.y);
+        // Snap to 10 mm grid for usability
+        offX = Math.round(offX / 10) * 10;
+        offY = Math.round(offY / 10) * 10;
+        clamp();
+        repaint();
+      };
+      const onUp = () => {
+        if (!dragging) return;
+        dragging = false;
+        block.classList.remove("dragging");
+        notify();
+      };
+
+      block.addEventListener("pointerdown", onDown);
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      // Also support touch
+      block.addEventListener("touchstart", onDown, { passive: false });
+      window.addEventListener("touchmove", onMove, { passive: false });
+      window.addEventListener("touchend", onUp);
+    }
+
+    if (inX) inX.onchange = () => { offX = +inX.value; clamp(); repaint(); notify(); };
+    if (inY) inY.onchange = () => { offY = +inY.value; clamp(); repaint(); notify(); };
+
+    container.querySelectorAll(".preset-btn").forEach(b => {
+      b.onclick = () => {
+        const p = b.dataset.preset;
+        if (p === "rotate") {
+          orientation = (orientation === "wxl") ? "lxw" : "wxl";
+          applyOrientation();
+          clamp();
+        } else {
+          const maxX = Math.max(0, rem.width_mm - blockW);
+          const maxY = Math.max(0, rem.length_mm - blockL);
+          if (p === "tl") { offX = 0; offY = 0; }
+          else if (p === "tr") { offX = maxX; offY = 0; }
+          else if (p === "bl") { offX = 0; offY = maxY; }
+          else if (p === "br") { offX = maxX; offY = maxY; }
+          else if (p === "center") { offX = maxX/2; offY = maxY/2; }
+        }
+        repaint();
+        notify();
+      };
+    });
+  }
+
+  // Initial paint
+  repaint();
+  notify();
+
+  // Return a controller for external updates (when user changes cut dims/qty)
+  return {
+    update(newOpts) {
+      if (newOpts.cutW != null) opts.cutW = newOpts.cutW;
+      if (newOpts.cutL != null) opts.cutL = newOpts.cutL;
+      if (newOpts.qty != null) opts.qty = newOpts.qty;
+      // Rebind from outer closure variables
+      Object.assign(this, {});
+      // We need to recompute blockW/blockL from new opts
+      // (re-read via closure capture)
+      return this;
+    },
+  };
+}
+
+// Read-only nest plan view for showing past cuts on the Plate Detail page.
+// Renders the source remnant as a faint background with the cut block in place
+// and the resulting leftover children outlined.
+function renderNestPlanView(container, sourceRem, cut, childRemnants) {
+  const W = sourceRem.width_mm, L = sourceRem.length_mm;
+  if (!W || !L) { container.innerHTML = `<p class="text-muted">No nest plan available (irregular shape).</p>`; return; }
+
+  const margin = 80;
+  const vbW = W + margin * 2, vbH = L + margin * 2;
+  const containerW = container.clientWidth || 640;
+  const svgHeight = Math.min(500, Math.max(220, containerW * (vbH / vbW)));
+
+  const blockW = cut.block_w_mm || cut.cut_width_mm * cut.cut_quantity;
+  const blockL = cut.block_l_mm || cut.cut_length_mm;
+  const offX = cut.offset_x_mm || 0;
+  const offY = cut.offset_y_mm || 0;
+
+  const fmt = (n) => Math.round(n);
+  const labelFontMm = Math.max(40, Math.min(W, L) * 0.025);
+  const smallFontMm = labelFontMm * 0.75;
+
+  let svg = `<svg class="nest-svg" viewBox="0 0 ${vbW} ${vbH}" preserveAspectRatio="xMidYMid meet" style="height:${svgHeight}px;" role="img" aria-label="Historic cut nest plan">`;
+  svg += `<rect class="plate-bg" x="${margin}" y="${margin}" width="${W}" height="${L}" rx="4" />`;
+  svg += `<text class="axis-text" x="${margin + W/2}" y="${margin - 12}" text-anchor="middle" font-size="${smallFontMm}">Source remnant #${sourceRem.id}: ${fmt(W)} × ${fmt(L)} mm</text>`;
+
+  // Children (with their statuses)
+  for (const c of childRemnants) {
+    if (c.parent_offset_x_mm == null) continue; // no position recorded (legacy)
+    const cls = c.status === "SCRAPPED" ? "scrap" :
+                c.status === "AVAILABLE" ? "leftover" :
+                "scrap"; // CONSUMED children shouldn't appear here typically
+    const tcls = c.status === "SCRAPPED" ? "scrap-text" : "leftover-text";
+    svg += `<rect class="${cls}" x="${margin + c.parent_offset_x_mm}" y="${margin + c.parent_offset_y_mm}" width="${c.width_mm}" height="${c.length_mm}" />`;
+    if (c.width_mm > 200 && c.length_mm > 80) {
+      svg += `<text class="${tcls}" x="${margin + c.parent_offset_x_mm + c.width_mm/2}" y="${margin + c.parent_offset_y_mm + c.length_mm/2}" text-anchor="middle" dominant-baseline="middle" font-size="${labelFontMm}">#${c.id}: ${fmt(c.width_mm)}×${fmt(c.length_mm)}${c.status === "SCRAPPED" ? " ⚠" : ""}</text>`;
+    }
+  }
+
+  // Cut block (in dark blue, on top)
+  svg += `<rect class="cut-block" x="${margin + offX}" y="${margin + offY}" width="${blockW}" height="${blockL}" rx="2" style="cursor:default" />`;
+  svg += `<text class="cut-text" x="${margin + offX + blockW/2}" y="${margin + offY + blockL/2}" dominant-baseline="middle" font-size="${labelFontMm}">CUT ${fmt(blockW)} × ${fmt(blockL)}</text>`;
+
+  svg += `</svg>`;
+  container.innerHTML = svg;
+}
+
+
+/* ---------- Pagination helper ---------- */
+function paginate(rows, page, pageSize) {
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  page = Math.max(1, Math.min(page, totalPages));
+  const start = (page - 1) * pageSize;
+  return { items: rows.slice(start, start + pageSize), page, totalPages, total: rows.length };
+}
+
+function paginationHTML(state, prefix) {
+  const { page, totalPages, total } = state;
+  if (totalPages <= 1) return total ? `<div class="pagination"><span class="info">${total} row${total===1?"":"s"}</span></div>` : "";
+  return `
+    <div class="pagination">
+      <button data-page="1" data-prefix="${prefix}" ${page===1?"disabled":""}>«</button>
+      <button data-page="${page-1}" data-prefix="${prefix}" ${page===1?"disabled":""}>‹</button>
+      <span class="info">Page ${page} of ${totalPages} · ${total} row${total===1?"":"s"}</span>
+      <button data-page="${page+1}" data-prefix="${prefix}" ${page===totalPages?"disabled":""}>›</button>
+      <button data-page="${totalPages}" data-prefix="${prefix}" ${page===totalPages?"disabled":""}>»</button>
+    </div>`;
+}
+
+/* ============================================================
+   Pages
+   ============================================================ */
+const PAGES = ["dashboard", "register", "inventory", "issue", "detail", "audit", "export", "admin"];
+const PAGE_LABELS = {
+  dashboard: "📊 Dashboard",
+  register:  "📥 Register Plate",
+  inventory: "📦 Inventory",
+  issue:     "✂️ Issue / Cut",
+  detail:    "🔍 Plate Detail",
+  audit:     "📜 Audit Trail",
+  export:    "📤 Export & Backup",
+  admin:     "⚙️ Admin",
+};
+const PAGE_PERMISSION = {
+  dashboard: "view_inventory",
+  register:  "register_plate",
+  inventory: "view_inventory",
+  issue:     "issue_cut",
+  detail:    "view_inventory",
+  audit:     "view_audit_trail",
+  export:    "export_data",
+  admin:     "manage_users",
+};
+
+const state = {
+  page: "dashboard",
+  inventory: { q: "", status: ["IN_STOCK", "PARTIALLY_USED"], suppliers: [], grades: [], customers: [], minThk: 0, maxThk: 0, page: 1, pageSize: 25 },
+  audit: { from: "", to: "", action: "", username: "", page: 1, pageSize: 50 },
+  detail: { plateCode: null },
+  issue: { plateId: null, remnantId: null },
+};
+
+/* ---------- DASHBOARD ---------- */
+async function pageDashboard() {
+  const plates = await dbAll("plates");
+  const remnants = await dbAll("remnants");
+  const cuts = await dbAll("cuts");
+
+  const totalPlates = plates.length;
+  const totalProcured = plates.reduce((a, p) => a + (p.weight_kg || 0), 0);
+  const available = remnants.filter(r => r.status === "AVAILABLE").reduce((a, r) => a + (r.weight_kg || 0), 0);
+  const consumed = cuts.reduce((a, c) => a + (c.cut_weight_kg || 0), 0);
+  const scrapped = remnants.filter(r => r.status === "SCRAPPED").reduce((a, r) => a + (r.weight_kg || 0), 0);
+
+  const counts = { IN_STOCK: 0, PARTIALLY_USED: 0, FULLY_UTILIZED: 0, SCRAPPED: 0 };
+  for (const p of plates) counts[p.status] = (counts[p.status] || 0) + 1;
+
+  // Per-grade availability
+  const byGrade = {};
+  for (const r of remnants) {
+    if (r.status !== "AVAILABLE") continue;
+    const plate = plates.find(p => p.id === r.plate_id);
+    if (!plate) continue;
+    byGrade[plate.material_grade] = (byGrade[plate.material_grade] || 0) + r.weight_kg;
+  }
+  const gradeRows = Object.entries(byGrade)
+    .map(([g, kg]) => ({ grade: g, kg, t: kg / 1000 }))
+    .sort((a, b) => b.kg - a.kg);
+  const lowGrades = gradeRows.filter(g => g.t < LOW_STOCK_TONNAGE);
+
+  // Recent cuts
+  const recent = [...cuts]
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    .slice(0, 10)
+    .map(c => {
+      const p = plates.find(pl => pl.id === c.plate_id);
+      return { ...c, plate_code: p?.plate_code, heat_no: p?.heat_no, grade: p?.material_grade };
+    });
+
+  return `
+    <div class="page-title"><h1>📊 Dashboard</h1></div>
+
+    <div class="grid-4" style="margin-bottom: 16px;">
+      <div class="metric"><div class="label">Total Plates</div><div class="value">${totalPlates.toLocaleString()}</div></div>
+      <div class="metric"><div class="label">Total Tonnage Procured</div><div class="value">${fmtKg(totalProcured)}</div></div>
+      <div class="metric"><div class="label">Available Stock</div><div class="value">${fmtKg(available)}</div><div class="delta">−${fmtKg(consumed)} consumed</div></div>
+      <div class="metric"><div class="label">Scrapped</div><div class="value">${fmtKg(scrapped)}</div></div>
+    </div>
+
+    <div class="card">
+      <h3>Status Breakdown</h3>
+      <div class="grid-4">
+        <div class="metric"><div class="label">🟢 In Stock</div><div class="value">${counts.IN_STOCK}</div></div>
+        <div class="metric"><div class="label">🟡 Partially Used</div><div class="value">${counts.PARTIALLY_USED}</div></div>
+        <div class="metric"><div class="label">⚫ Fully Utilized</div><div class="value">${counts.FULLY_UTILIZED}</div></div>
+        <div class="metric"><div class="label">🔴 Scrapped</div><div class="value">${counts.SCRAPPED}</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>🚨 Low-stock Alerts (< ${LOW_STOCK_TONNAGE} t available per grade)</h3>
+      ${gradeRows.length === 0
+        ? `<p class="text-muted">No availability data yet.</p>`
+        : lowGrades.length === 0
+          ? `<p class="text-success">All grades are above the low-stock threshold.</p>`
+          : `<div class="table-wrap"><table class="data">
+              <thead><tr><th>Grade</th><th class="num">Available (t)</th></tr></thead>
+              <tbody>${lowGrades.map(g => `<tr><td>${escHtml(g.grade)}</td><td class="num">${fmtNum(g.t, 3)}</td></tr>`).join("")}</tbody>
+            </table></div>`
+      }
+      ${gradeRows.length > 0 ? `
+      <details style="margin-top: 12px;">
+        <summary>All grades — available tonnage</summary>
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Grade</th><th class="num">Available (t)</th><th>Bar</th></tr></thead>
+          <tbody>${gradeRows.map(g => {
+            const max = Math.max(...gradeRows.map(x => x.t));
+            const pct = max ? Math.round(g.t / max * 100) : 0;
+            return `<tr><td>${escHtml(g.grade)}</td><td class="num">${fmtNum(g.t, 3)}</td>
+              <td><div class="progress-bar" style="max-width: 240px;"><div class="fill" style="width:${pct}%"></div></div></td></tr>`;
+          }).join("")}</tbody>
+        </table></div>
+      </details>` : ""}
+    </div>
+
+    <div class="card">
+      <h3>📝 Recent Cuts</h3>
+      ${recent.length === 0 ? `<p class="text-muted">No cuts recorded yet.</p>` : `
+        <div class="table-wrap"><table class="data">
+          <thead><tr>
+            <th>Issue Date</th><th>Heat No</th><th>Plate Code</th><th>Grade</th><th>Cut (mm)</th>
+            <th class="num">Qty</th><th class="num">Weight</th><th>Customer</th><th>WO</th>
+          </tr></thead>
+          <tbody>${recent.map(c => `<tr>
+            <td>${escHtml(c.issue_date)}</td>
+            <td><a href="#" data-link-plate="${escHtml(c.plate_code)}"><span class="heat-id">${escHtml(c.heat_no || "-")}</span></a></td>
+            <td>${escHtml(c.plate_code || "-")}</td>
+            <td>${escHtml(c.grade || "")}</td>
+            <td>${c.cut_thickness_mm}×${c.cut_width_mm}×${c.cut_length_mm}</td>
+            <td class="num">${c.cut_quantity}</td>
+            <td class="num">${fmtNum(c.cut_weight_kg, 2)} kg</td>
+            <td>${escHtml(c.customer_name || "")}</td>
+            <td>${escHtml(c.work_order_no || "")}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      `}
+    </div>
+  `;
+}
+
+/* ---------- REGISTER PLATE ---------- */
+async function pageRegister() {
+  if (!hasPermission("register_plate")) {
+    return `<div class="empty">🚫 Your role (${currentUser.role}) is not permitted to register plates.</div>`;
+  }
+  const suppliers = await dbAll("suppliers");
+  const supplierOptions = suppliers.sort((a, b) => a.name.localeCompare(b.name))
+    .map(s => `<option value="${escHtml(s.name)}">${escHtml(s.name)}</option>`).join("");
+
+  return `
+    <div class="page-title"><h1>📥 Register Incoming Plate</h1></div>
+    <p class="text-muted" style="margin-bottom: 12px;">All fields marked with * are required. Files (MTC/UT) are stored inside this browser's database — keep backups via the Export page.</p>
+
+    <form id="register-form">
+      <div class="card">
+        <h3>Procurement</h3>
+        <div class="grid-3">
+          <div class="field"><label>Purchase date *</label><input type="date" id="reg-pdate" value="${todayISO()}" required></div>
+          <div class="field"><label>Supplier *</label>
+            <select id="reg-supplier-select">
+              <option value="__new__">— New supplier —</option>
+              ${supplierOptions}
+            </select>
+          </div>
+          <div class="field"><label>New supplier name (if not in list)</label><input id="reg-supplier-new" placeholder="Type new supplier"></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Batch number *</label><input id="reg-batch" required></div>
+          <div class="field"><label>Heat number *</label><input id="reg-heat" required></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Material specification</h3>
+        <div class="grid-2">
+          <div class="field"><label>Material grade *</label><input id="reg-grade" placeholder="e.g. SA 516 Gr 70" required></div>
+          <div class="field"><label>Full specification</label><input id="reg-spec" placeholder="e.g. ASTM A516 Gr 70 N, NACE"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Dimensions &amp; weight</h3>
+        <div class="grid-4">
+          <div class="field"><label>Thickness (mm) *</label><input type="number" step="0.5" min="0" id="reg-t" required></div>
+          <div class="field"><label>Width (mm) *</label><input type="number" step="10" min="0" id="reg-w" required></div>
+          <div class="field"><label>Length (mm) *</label><input type="number" step="10" min="0" id="reg-l" required></div>
+          <div class="field"><label>Weight (kg) * <span id="reg-w-est" class="help-text"></span></label><input type="number" step="0.01" min="0" id="reg-wt" required></div>
+        </div>
+        <p class="help-text">Auto-estimate uses steel density 7.85 g/cc. Override with the actual MTC weight if available.</p>
+      </div>
+
+      <div class="card">
+        <h3>Certificates</h3>
+        <div class="grid-3">
+          <div class="field"><label>MTC reference number</label><input id="reg-mtc-ref"></div>
+          <div class="field"><label>UT report reference number</label><input id="reg-ut-ref"></div>
+          <div class="field"><label>Spectro report reference</label><input id="reg-spectro-ref"></div>
+        </div>
+        <div class="field"><label>Upload MTC (PDF / image, ≤ ${MAX_UPLOAD_MB} MB)</label>
+          <input type="file" id="reg-mtc-file" accept=".pdf,.png,.jpg,.jpeg,.tiff,.tif"></div>
+        <div class="field"><label>Upload UT report (PDF / image)</label>
+          <input type="file" id="reg-ut-file" accept=".pdf,.png,.jpg,.jpeg,.tiff,.tif"></div>
+        <div class="field"><label>Upload Spectro / Chemical analysis report (PDF / image)</label>
+          <input type="file" id="reg-spectro-file" accept=".pdf,.png,.jpg,.jpeg,.tiff,.tif"></div>
+        <div class="field"><label>Other document (optional)</label>
+          <input type="file" id="reg-other-file" accept=".pdf,.png,.jpg,.jpeg,.tiff,.tif"></div>
+      </div>
+
+      <div class="card">
+        <h3>Cost &amp; storage</h3>
+        <div class="grid-3">
+          <div class="field"><label>Cost per kg</label><input type="number" step="0.01" min="0" id="reg-cpkg"></div>
+          <div class="field"><label>Total cost (optional)</label><input type="number" step="100" min="0" id="reg-ctotal"></div>
+          <div class="field"><label>Storage location *</label><input id="reg-loc" placeholder="e.g. Yard-A / Rack-3 / Bay-12" required></div>
+        </div>
+        <div class="field"><label>Notes (optional)</label><textarea id="reg-notes" rows="2"></textarea></div>
+      </div>
+
+      <div style="display: flex; gap: 8px; margin-bottom: 24px;">
+        <button type="submit" class="primary">✅ Register plate</button>
+        <button type="reset">Reset</button>
+      </div>
+    </form>
+  `;
+}
+
+function bindRegisterPage() {
+  const form = document.getElementById("register-form");
+  if (!form) return;
+  const t = form.querySelector("#reg-t"), w = form.querySelector("#reg-w"), l = form.querySelector("#reg-l");
+  const wt = form.querySelector("#reg-wt"), est = form.querySelector("#reg-w-est");
+  const supplierSelect = form.querySelector("#reg-supplier-select");
+  const supplierNew = form.querySelector("#reg-supplier-new");
+
+  function updateEstimate() {
+    const ev = (+t.value) * (+w.value) * (+l.value) * STEEL_DENSITY;
+    if (ev > 0) {
+      est.textContent = `(auto-est: ${ev.toFixed(2)})`;
+      if (!wt.dataset.userTouched) wt.value = ev.toFixed(2);
+    } else { est.textContent = ""; }
+  }
+  [t, w, l].forEach(el => el.addEventListener("input", updateEstimate));
+  wt.addEventListener("input", () => { wt.dataset.userTouched = "1"; });
+
+  supplierSelect.addEventListener("change", () => {
+    supplierNew.disabled = supplierSelect.value !== "__new__";
+    if (supplierSelect.value !== "__new__") supplierNew.value = "";
+  });
+  supplierNew.disabled = false;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errs = [];
+    const supplierName = supplierSelect.value === "__new__"
+      ? supplierNew.value.trim()
+      : supplierSelect.value;
+    if (!supplierName) errs.push("Supplier is required.");
+    const data = {
+      purchase_date: form.querySelector("#reg-pdate").value,
+      supplier_name: supplierName,
+      batch_no: form.querySelector("#reg-batch").value.trim(),
+      heat_no: form.querySelector("#reg-heat").value.trim(),
+      material_grade: form.querySelector("#reg-grade").value.trim(),
+      specification: form.querySelector("#reg-spec").value.trim(),
+      thickness_mm: +form.querySelector("#reg-t").value,
+      width_mm: +form.querySelector("#reg-w").value,
+      length_mm: +form.querySelector("#reg-l").value,
+      weight_kg: +form.querySelector("#reg-wt").value,
+      mtc_ref_no: form.querySelector("#reg-mtc-ref").value.trim(),
+      ut_ref_no: form.querySelector("#reg-ut-ref").value.trim(),
+      spectro_ref_no: form.querySelector("#reg-spectro-ref").value.trim(),
+      cost_per_kg: +form.querySelector("#reg-cpkg").value || null,
+      cost_total: +form.querySelector("#reg-ctotal").value || null,
+      location: form.querySelector("#reg-loc").value.trim(),
+      notes: form.querySelector("#reg-notes").value.trim(),
+    };
+    if (!data.batch_no) errs.push("Batch number is required.");
+    if (!data.heat_no) errs.push("Heat number is required.");
+    if (!data.material_grade) errs.push("Material grade is required.");
+    if (!data.location) errs.push("Storage location is required.");
+    if (data.thickness_mm <= 0) errs.push("Thickness must be > 0 mm.");
+    if (data.thickness_mm > 500) errs.push("Thickness > 500 mm looks unrealistic.");
+    if (data.width_mm <= 0) errs.push("Width must be > 0 mm.");
+    if (data.length_mm <= 0) errs.push("Length must be > 0 mm.");
+    if (data.weight_kg <= 0) errs.push("Weight must be > 0 kg.");
+
+    const files = [];
+    for (const [type, sel, ref] of [
+      ["MTC", "#reg-mtc-file", "MTC ref"],
+      ["UT", "#reg-ut-file", "UT ref"],
+      ["SPECTRO", "#reg-spectro-file", "Spectro ref"],
+      ["OTHER", "#reg-other-file", ""],
+    ]) {
+      const inp = form.querySelector(sel);
+      const f = inp.files?.[0];
+      if (f) {
+        const ext = "." + f.name.split(".").pop().toLowerCase();
+        if (!ALLOWED_DOC_EXT.includes(ext)) errs.push(`File ${f.name}: type ${ext} not allowed.`);
+        if (f.size / (1024*1024) > MAX_UPLOAD_MB) errs.push(`File ${f.name} too large (max ${MAX_UPLOAD_MB} MB).`);
+        files.push({ type, file: f, description: ref });
+      }
+    }
+    if (errs.length) { errs.forEach(e => toast(e, "error")); return; }
+    try {
+      const r = await createPlate(data, files);
+      toast(`✅ Plate ${r.plateCode} registered.`, "success");
+      form.reset();
+      delete wt.dataset.userTouched;
+      est.textContent = "";
+    } catch (err) {
+      console.error(err);
+      toast("Failed to register: " + err.message, "error");
+    }
+  });
+}
+
+/* ---------- INVENTORY ---------- */
+async function pageInventory() {
+  const plates = await dbAll("plates");
+  const remnants = await dbAll("remnants");
+  const cuts = await dbAll("cuts");
+  const suppliers = await dbAll("suppliers");
+  const customers = await dbAll("customers");
+  const grades = [...new Set(plates.map(p => p.material_grade))].sort();
+
+  const f = state.inventory;
+  // Apply filters
+  let rows = plates.slice();
+  if (f.status?.length) rows = rows.filter(p => f.status.includes(p.status));
+  if (f.suppliers?.length) rows = rows.filter(p => f.suppliers.includes(p.supplier_name));
+  if (f.grades?.length) rows = rows.filter(p => f.grades.includes(p.material_grade));
+  if (f.minThk > 0) rows = rows.filter(p => p.thickness_mm >= f.minThk);
+  if (f.maxThk > 0) rows = rows.filter(p => p.thickness_mm <= f.maxThk);
+  if (f.q && f.q.trim()) {
+    const q = f.q.trim().toLowerCase();
+    rows = rows.filter(p =>
+      (p.heat_no||"").toLowerCase().includes(q) ||
+      (p.batch_no||"").toLowerCase().includes(q) ||
+      (p.plate_code||"").toLowerCase().includes(q) ||
+      (p.specification||"").toLowerCase().includes(q) ||
+      (p.location||"").toLowerCase().includes(q) ||
+      (p.mtc_ref_no||"").toLowerCase().includes(q) ||
+      (p.ut_ref_no||"").toLowerCase().includes(q)
+    );
+  }
+  if (f.customers?.length) {
+    const plateIdsWithCustomer = new Set(cuts.filter(c => f.customers.includes(c.customer_name)).map(c => c.plate_id));
+    rows = rows.filter(p => plateIdsWithCustomer.has(p.id));
+  }
+  rows.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+  // Compute available kg per plate
+  const availByPlate = {};
+  for (const r of remnants) {
+    if (r.status === "AVAILABLE") availByPlate[r.plate_id] = (availByPlate[r.plate_id] || 0) + r.weight_kg;
+  }
+
+  const totalAvail = rows.reduce((a, p) => a + (availByPlate[p.id] || 0), 0);
+
+  const pag = paginate(rows, f.page, f.pageSize);
+  const supplierOpts = suppliers.map(s => `<option value="${escHtml(s.name)}" ${f.suppliers?.includes(s.name)?"selected":""}>${escHtml(s.name)}</option>`).join("");
+  const gradeOpts = grades.map(g => `<option value="${escHtml(g)}" ${f.grades?.includes(g)?"selected":""}>${escHtml(g)}</option>`).join("");
+  const customerOpts = customers.map(c => `<option value="${escHtml(c.name)}" ${f.customers?.includes(c.name)?"selected":""}>${escHtml(c.name)}</option>`).join("");
+  const statusOpts = ["IN_STOCK","PARTIALLY_USED","FULLY_UTILIZED","SCRAPPED"].map(s => `<option value="${s}" ${f.status?.includes(s)?"selected":""}>${s.replace("_"," ")}</option>`).join("");
+
+  return `
+    <div class="page-title"><h1>📦 Inventory</h1></div>
+
+    <details class="card" open>
+      <summary>🔎 Filters</summary>
+      <div class="grid-4" style="margin-top: 8px;">
+        <div class="field"><label>Search by Heat No / Batch / Code / Spec / Location</label><input id="inv-q" value="${escHtml(f.q)}" placeholder="e.g. heat number"></div>
+        <div class="field"><label>Status</label><select id="inv-status" multiple size="4">${statusOpts}</select></div>
+        <div class="field"><label>Supplier</label><select id="inv-suppliers" multiple size="4">${supplierOpts}</select></div>
+        <div class="field"><label>Grade</label><select id="inv-grades" multiple size="4">${gradeOpts}</select></div>
+      </div>
+      <div class="grid-3">
+        <div class="field"><label>Customer (consumed for)</label><select id="inv-customers" multiple size="3">${customerOpts}</select></div>
+        <div class="field"><label>Min thickness (mm)</label><input type="number" min="0" step="1" id="inv-minthk" value="${f.minThk||0}"></div>
+        <div class="field"><label>Max thickness (mm) <span class="help-text">(0 = no limit)</span></label><input type="number" min="0" step="1" id="inv-maxthk" value="${f.maxThk||0}"></div>
+      </div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="primary" id="inv-apply">Apply filters</button>
+        <button id="inv-reset">Reset</button>
+      </div>
+      <p class="help-text" style="margin-top:8px;">Hold Ctrl/Cmd (or use touch) to select multiple values.</p>
+    </details>
+
+    <p style="margin: 8px 0;"><strong>${rows.length}</strong> plate${rows.length===1?"":"s"} match. Total available: <strong>${fmtKg(totalAvail)}</strong></p>
+
+    ${rows.length === 0 ? `<div class="empty">No plates match. Try clearing filters or register a new plate.</div>` : `
+      <div class="card" style="padding: 0;">
+        <div class="table-wrap"><table class="data">
+          <thead><tr>
+            <th>Heat No</th><th>Plate Code</th><th>Batch</th><th>Grade</th><th>Spec</th>
+            <th>Supplier</th><th class="num">Thk</th><th class="num">W</th><th class="num">L</th>
+            <th class="num">Original</th><th class="num">Available</th><th>Avail %</th>
+            <th>Location</th><th>Status</th><th>Purchased</th>
+          </tr></thead>
+          <tbody>
+            ${pag.items.map(p => {
+              const avail = availByPlate[p.id] || 0;
+              const pct = p.weight_kg ? Math.round(avail / p.weight_kg * 1000) / 10 : 0;
+              return `<tr>
+                <td><a href="#" data-link-plate="${escHtml(p.plate_code)}"><span class="heat-id">${escHtml(p.heat_no)}</span></a></td>
+                <td>${escHtml(p.plate_code)}</td>
+                <td>${escHtml(p.batch_no)}</td>
+                <td>${escHtml(p.material_grade)}</td>
+                <td title="${escHtml(p.specification||"")}">${escHtml((p.specification||"").slice(0,30))}</td>
+                <td>${escHtml(p.supplier_name)}</td>
+                <td class="num">${p.thickness_mm}</td>
+                <td class="num">${p.width_mm}</td>
+                <td class="num">${p.length_mm}</td>
+                <td class="num">${fmtNum(p.weight_kg, 2)}</td>
+                <td class="num">${fmtNum(avail, 2)}</td>
+                <td><div class="progress-bar"><div class="fill" style="width:${pct}%"></div><div class="label">${pct}%</div></div></td>
+                <td>${escHtml(p.location||"")}</td>
+                <td>${statusBadge(p.status)}</td>
+                <td>${escHtml(p.purchase_date)}</td>
+              </tr>`;
+            }).join("")}
+          </tbody>
+        </table></div>
+        ${paginationHTML(pag, "inv")}
+      </div>
+    `}
+  `;
+}
+
+function bindInventoryPage() {
+  const root = document.querySelector("main");
+  const q = document.getElementById("inv-q");
+  const apply = document.getElementById("inv-apply");
+  const reset = document.getElementById("inv-reset");
+  if (apply) {
+    apply.onclick = () => {
+      state.inventory.q = q.value;
+      state.inventory.status = Array.from(document.getElementById("inv-status").selectedOptions).map(o => o.value);
+      state.inventory.suppliers = Array.from(document.getElementById("inv-suppliers").selectedOptions).map(o => o.value);
+      state.inventory.grades = Array.from(document.getElementById("inv-grades").selectedOptions).map(o => o.value);
+      state.inventory.customers = Array.from(document.getElementById("inv-customers").selectedOptions).map(o => o.value);
+      state.inventory.minThk = +document.getElementById("inv-minthk").value || 0;
+      state.inventory.maxThk = +document.getElementById("inv-maxthk").value || 0;
+      state.inventory.page = 1;
+      render();
+    };
+  }
+  if (reset) {
+    reset.onclick = () => {
+      state.inventory = { q: "", status: ["IN_STOCK", "PARTIALLY_USED"], suppliers: [], grades: [], customers: [], minThk: 0, maxThk: 0, page: 1, pageSize: 25 };
+      render();
+    };
+  }
+  // Pagination
+  root.querySelectorAll('.pagination button[data-prefix="inv"]').forEach(b => {
+    b.onclick = () => { state.inventory.page = +b.dataset.page; render(); };
+  });
+}
+
+/* ---------- ISSUE / CUT ---------- */
+async function pageIssue() {
+  if (!hasPermission("issue_cut")) {
+    return `<div class="empty">🚫 Your role (${currentUser.role}) is not permitted to issue cuts.</div>`;
+  }
+  const plates = (await dbAll("plates")).filter(p => p.status === STATUS.IN_STOCK || p.status === STATUS.PARTIAL);
+  plates.sort((a, b) => a.plate_code.localeCompare(b.plate_code));
+
+  if (plates.length === 0) {
+    return `<div class="empty">No plates with available stock. Register a new plate first.</div>`;
+  }
+
+  // Default to the first plate or whatever is in state
+  let plateId = state.issue.plateId;
+  if (!plateId || !plates.find(p => p.id === plateId)) plateId = plates[0].id;
+  state.issue.plateId = plateId;
+
+  const remnants = (await dbAll("remnants")).filter(r => r.plate_id === plateId && r.status === "AVAILABLE");
+  remnants.sort((a, b) => a.id - b.id);
+
+  let remnantId = state.issue.remnantId;
+  if (!remnantId || !remnants.find(r => r.id === remnantId)) remnantId = remnants[0]?.id;
+  state.issue.remnantId = remnantId;
+
+  const customers = (await dbAll("customers")).sort((a, b) => a.name.localeCompare(b.name));
+  const operators = (await dbAll("users")).filter(u => u.is_active).sort((a, b) => a.full_name.localeCompare(b.full_name));
+
+  const plate = plates.find(p => p.id === plateId);
+  const remnant = remnants.find(r => r.id === remnantId);
+
+  return `
+    <div class="page-title"><h1>✂️ Issue / Record Cut</h1></div>
+    <p class="text-muted" style="margin-bottom: 12px;">Choose a plate, pick a specific available remnant, then record the cut.</p>
+
+    <div class="card">
+      <h3>Step 1 — Select plate (by Heat No)</h3>
+      <select id="cut-plate">
+        ${plates.map(p => `<option value="${p.id}" ${p.id===plateId?"selected":""}>Heat ${escHtml(p.heat_no)} — ${escHtml(p.material_grade)} — ${p.thickness_mm} mm — ${escHtml(p.plate_code)}</option>`).join("")}
+      </select>
+    </div>
+
+    <div class="card">
+      <h3>Step 2 — Select available remnant</h3>
+      ${remnants.length === 0 ? `<p class="text-muted">No available remnants for this plate.</p>` : `
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          ${remnants.map(r => `
+            <label style="display:flex; align-items:center; gap:8px; padding: 8px; border: 1px solid #e5e8ec; border-radius: 4px; cursor: pointer; ${r.id===remnantId?"background:#e6f1fb;":""}">
+              <input type="radio" name="cut-rem" value="${r.id}" ${r.id===remnantId?"checked":""}>
+              <span><strong>#${r.id}</strong> — ${fmtDims(r.thickness_mm, r.width_mm, r.length_mm)} — ${fmtKg(r.weight_kg)} — at ${escHtml(r.location||"-")}</span>
+            </label>
+          `).join("")}
+        </div>
+      `}
+    </div>
+
+    ${remnant ? `
+    <div class="card" id="nest-planner-card">
+      <h3>Step 3 — Visual nest plan (drag to position)</h3>
+      <div id="nest-planner-host">
+        <p class="text-muted">Enter cut dimensions below to see the nest plan.</p>
+      </div>
+    </div>
+
+    <form id="cut-form" class="card">
+      <h3>Step 4 — Cut details for remnant #${remnant.id}</h3>
+      <div class="grid-3">
+        <div class="field"><label>Customer / Project owner *</label>
+          <select id="cut-cust">
+            <option value="__new__">— New customer —</option>
+            ${customers.map(c => `<option value="${escHtml(c.name)}">${escHtml(c.name)}</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>New customer name</label><input id="cut-cust-new" placeholder="If not in list"></div>
+        <div class="field"><label>Project name</label><input id="cut-project"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label>Work order #</label><input id="cut-wo"></div>
+        <div class="field"><label>Issue date *</label><input type="date" id="cut-date" value="${todayISO()}" required></div>
+      </div>
+
+      <h4 style="margin: 16px 0 8px;">Cut dimensions</h4>
+      <div class="grid-4">
+        <div class="field"><label>Thickness (mm) *</label><input type="number" step="0.5" min="0" id="cut-t" value="${remnant.thickness_mm}" required></div>
+        <div class="field"><label>Width (mm) *</label><input type="number" step="10" min="0" id="cut-w" required></div>
+        <div class="field"><label>Length (mm) *</label><input type="number" step="10" min="0" id="cut-l" required></div>
+        <div class="field"><label>Quantity *</label><input type="number" min="1" step="1" id="cut-q" value="1" required></div>
+      </div>
+      <div class="field"><label>Cut weight (kg) <span id="cut-w-est" class="help-text"></span></label><input type="number" step="0.01" min="0" id="cut-wt"></div>
+
+      <div class="grid-2">
+        <div class="field"><label>Operator (system user)</label>
+          <select id="cut-op">
+            ${operators.map(u => `<option value="${u.id}">${escHtml(u.full_name)} (${escHtml(u.username)})</option>`).join("")}
+          </select>
+        </div>
+        <div class="field"><label>Floor operator name (optional)</label>
+          <input id="cut-op-text" placeholder="Use if not a system user"></div>
+      </div>
+
+      <div class="field"><label><input type="checkbox" id="cut-auto-scrap" checked> Auto-mark sub-50 mm slivers as scrap</label></div>
+      <div class="field"><label>Notes</label><textarea id="cut-notes" rows="2"></textarea></div>
+
+      <button type="submit" class="primary">✂️ Record cut</button>
+    </form>
+    ` : ""}
+  `;
+}
+
+function bindIssuePage() {
+  const plateSel = document.getElementById("cut-plate");
+  if (plateSel) {
+    plateSel.onchange = () => {
+      state.issue.plateId = +plateSel.value;
+      state.issue.remnantId = null;
+      render();
+    };
+  }
+  document.querySelectorAll('input[name="cut-rem"]').forEach(r => {
+    r.onchange = () => { state.issue.remnantId = +r.value; render(); };
+  });
+
+  const form = document.getElementById("cut-form");
+  if (!form) return;
+  const t = form.querySelector("#cut-t"), w = form.querySelector("#cut-w"), l = form.querySelector("#cut-l"), q = form.querySelector("#cut-q");
+  const wt = form.querySelector("#cut-wt"), est = form.querySelector("#cut-w-est");
+
+  // Track nest plan state — set by the planner via onChange
+  const nest = { offX: 0, offY: 0, blockW: 0, blockL: 0, orientation: "auto" };
+
+  // Get the source remnant
+  const remId = state.issue.remnantId;
+  let sourceRem = null;
+  // We have the rem in the page already; look it up async
+  (async () => {
+    sourceRem = (await dbAll("remnants")).find(r => r.id === remId);
+    rebuildPlanner();
+  })();
+
+  function rebuildPlanner() {
+    const host = document.getElementById("nest-planner-host");
+    if (!host || !sourceRem) return;
+    const cw = +w.value, cl = +l.value, cq = +q.value || 1;
+    if (cw > 0 && cl > 0 && sourceRem.width_mm && sourceRem.length_mm) {
+      renderNestPlanner(host, {
+        rem: { width_mm: sourceRem.width_mm, length_mm: sourceRem.length_mm },
+        cutW: cw, cutL: cl, qty: cq,
+        orientation: nest.orientation,
+        offX: nest.offX, offY: nest.offY,
+        onChange: (info) => {
+          nest.offX = info.offX;
+          nest.offY = info.offY;
+          nest.blockW = info.blockW;
+          nest.blockL = info.blockL;
+          nest.orientation = info.orientation;
+        },
+      });
+    } else {
+      host.innerHTML = `<p class="text-muted">Enter cut dimensions below to see the nest plan.</p>`;
+    }
+  }
+
+  function updateEstimate() {
+    const ev = (+t.value) * (+w.value) * (+l.value) * (+q.value || 1) * STEEL_DENSITY;
+    if (ev > 0) {
+      est.textContent = `(auto-est: ${ev.toFixed(2)})`;
+      if (!wt.dataset.userTouched) wt.value = ev.toFixed(2);
+    }
+  }
+  [t, w, l, q].forEach(el => {
+    el.addEventListener("input", () => {
+      updateEstimate();
+      // When dimensions change, reset offsets to corner so the rebuild starts fresh
+      if (el === w || el === l || el === q) {
+        nest.offX = 0; nest.offY = 0; nest.orientation = "auto";
+      }
+      rebuildPlanner();
+    });
+  });
+  wt.addEventListener("input", () => { wt.dataset.userTouched = "1"; });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errs = [];
+    const custSel = form.querySelector("#cut-cust");
+    const custNew = form.querySelector("#cut-cust-new");
+    const customer_name = custSel.value === "__new__" ? custNew.value.trim() : custSel.value;
+    if (!customer_name) errs.push("Customer is required.");
+
+    const remnant_id = state.issue.remnantId;
+    const remnants = await dbAll("remnants");
+    const rem = remnants.find(r => r.id === remnant_id);
+    if (!rem) errs.push("No remnant selected.");
+
+    const cut_t = +t.value, cut_w = +w.value, cut_l = +l.value, qty = +q.value;
+    if (cut_t <= 0 || cut_w <= 0 || cut_l <= 0) errs.push("All cut dimensions must be > 0 mm.");
+    if (qty < 1) errs.push("Quantity must be ≥ 1.");
+    if (rem) {
+      if (Math.abs(cut_t - rem.thickness_mm) > 0.01) errs.push(`Cut thickness (${cut_t}) must match remnant thickness (${rem.thickness_mm}).`);
+      // Block-fit check is done inside issueCut now, using the chosen orientation
+    }
+    if (errs.length) { errs.forEach(x => toast(x, "error")); return; }
+
+    try {
+      await issueCut({
+        remnant_id,
+        customer_name,
+        project_name: form.querySelector("#cut-project").value,
+        work_order_no: form.querySelector("#cut-wo").value,
+        issue_date: form.querySelector("#cut-date").value,
+        cut_thickness_mm: cut_t, cut_width_mm: cut_w, cut_length_mm: cut_l,
+        cut_quantity: qty,
+        cut_weight_kg: +form.querySelector("#cut-wt").value || null,
+        operator_user_id: +form.querySelector("#cut-op").value,
+        operator_username: form.querySelector("#cut-op").options[form.querySelector("#cut-op").selectedIndex].text,
+        operator_name_text: form.querySelector("#cut-op-text").value,
+        notes: form.querySelector("#cut-notes").value,
+        auto_scrap_tiny: form.querySelector("#cut-auto-scrap").checked,
+        // Nest plan
+        offset_x_mm: nest.offX,
+        offset_y_mm: nest.offY,
+        orientation: nest.orientation,
+      });
+      toast("✅ Cut recorded with nest plan saved.", "success");
+      state.issue.remnantId = null;
+      render();
+    } catch (err) {
+      console.error(err);
+      toast("Failed to record cut: " + err.message, "error");
+    }
+  });
+}
+
+/* ---------- PLATE DETAIL ---------- */
+async function pageDetail() {
+  const plates = (await dbAll("plates")).sort((a, b) => b.plate_code.localeCompare(a.plate_code));
+  if (plates.length === 0) return `<div class="empty">No plates registered yet.</div>`;
+  const code = state.detail.plateCode || plates[0].plate_code;
+  const plate = plates.find(p => p.plate_code === code) || plates[0];
+  state.detail.plateCode = plate.plate_code;
+
+  const remnants = (await dbAll("remnants")).filter(r => r.plate_id === plate.id).sort((a, b) => a.id - b.id);
+  const cuts = (await dbAll("cuts")).filter(c => c.plate_id === plate.id).sort((a, b) => new Date(b.issue_date) - new Date(a.issue_date) || b.id - a.id);
+  const docs = (await dbAll("documents")).filter(d => d.plate_id === plate.id);
+  const audit = (await dbAll("audit_logs")).filter(a => a.plate_id === plate.id).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  const availKg = remnants.filter(r => r.status === "AVAILABLE").reduce((a, r) => a + r.weight_kg, 0);
+  const consumedKg = cuts.reduce((a, c) => a + c.cut_weight_kg, 0);
+  const scrapKg = remnants.filter(r => r.status === "SCRAPPED").reduce((a, r) => a + r.weight_kg, 0);
+
+  const availRems = remnants.filter(r => r.status === "AVAILABLE");
+
+  return `
+    <div class="page-title">
+      <h1>🔍 Plate Detail & Traceability</h1>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+        <select id="detail-plate" style="max-width: 380px;">
+          ${plates.map(p => `<option value="${escHtml(p.plate_code)}" ${p.plate_code===plate.plate_code?"selected":""}>Heat ${escHtml(p.heat_no)} — ${escHtml(p.material_grade)} (${escHtml(p.plate_code)})</option>`).join("")}
+        </select>
+        ${hasPermission("delete_plate") ? `<button class="danger" id="detail-delete-btn" title="Permanently delete this plate (admin only)">🗑 Delete plate</button>` : ""}
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+        <div>
+          <div style="display:flex; align-items:center; gap: 12px; flex-wrap: wrap;">
+            <span style="font-size: 13px; color:#6b7280; text-transform: uppercase; letter-spacing: .5px;">Heat No</span>
+            <span class="heat-id" style="font-size: 22px; padding: 4px 14px;">${escHtml(plate.heat_no)}</span>
+            ${statusBadge(plate.status)}
+          </div>
+          <div class="text-muted" style="margin-top: 4px; font-size: 12px;">Internal code: <code>${escHtml(plate.plate_code)}</code></div>
+        </div>
+        <div style="display:flex; gap:16px; flex-wrap:wrap;">
+          <div><span class="text-muted">Original</span> <strong>${fmtKg(plate.weight_kg)}</strong></div>
+          <div><span class="text-muted">Available</span> <strong>${fmtKg(availKg)}</strong></div>
+          <div><span class="text-muted">Consumed</span> <strong>${fmtKg(consumedKg)}</strong></div>
+          <div><span class="text-muted">Scrapped</span> <strong>${fmtKg(scrapKg)}</strong></div>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="grid-3">
+        <div>
+          <p><strong>Heat No:</strong> <code>${escHtml(plate.heat_no)}</code></p>
+          <p><strong>Batch No:</strong> <code>${escHtml(plate.batch_no)}</code></p>
+          <p><strong>Supplier:</strong> ${escHtml(plate.supplier_name)}</p>
+        </div>
+        <div>
+          <p><strong>Grade:</strong> ${escHtml(plate.material_grade)}</p>
+          <p><strong>Spec:</strong> ${escHtml(plate.specification || "-")}</p>
+          <p><strong>Dimensions:</strong> ${fmtDims(plate.thickness_mm, plate.width_mm, plate.length_mm)}</p>
+        </div>
+        <div>
+          <p><strong>Purchased:</strong> ${escHtml(plate.purchase_date)}</p>
+          <p><strong>Location:</strong> ${escHtml(plate.location || "-")}</p>
+          <p><strong>Cost/kg:</strong> ${fmtMoney(plate.cost_per_kg)} | <strong>Total:</strong> ${fmtMoney(plate.cost_total)}</p>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="grid-3">
+        <p><strong>MTC ref:</strong> ${escHtml(plate.mtc_ref_no || "-")}</p>
+        <p><strong>UT ref:</strong> ${escHtml(plate.ut_ref_no || "-")}</p>
+        <p><strong>Spectro ref:</strong> ${escHtml(plate.spectro_ref_no || "-")}</p>
+      </div>
+      ${plate.notes ? `<div class="card" style="background:#f4f6f9; border:none; margin-top:12px;"><strong>Notes:</strong> ${escHtml(plate.notes)}</div>` : ""}
+    </div>
+
+    <div class="card">
+      <h3>📎 Documents (${docs.length})</h3>
+      ${docs.length === 0 ? `<p class="text-muted">No documents attached.</p>` : `
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          ${docs.map(d => `<div style="display:flex; gap:12px; align-items:center; flex-wrap: wrap;">
+            <span class="badge badge-info">${d.doc_type}</span>
+            <span style="flex:1; min-width:150px;">${escHtml(d.original_filename)}</span>
+            <span class="text-muted" style="font-size:11px;">${(d.file_size_bytes/1024).toFixed(1)} KB · uploaded ${escHtml(fmtDateISO(d.uploaded_at))} by ${escHtml(d.uploaded_by_username||"")}</span>
+            <button class="file-link" data-doc-download="${d.id}">⬇️ Download</button>
+            ${d.mime_type?.startsWith("image/") || d.mime_type === "application/pdf" ? `<button class="file-link" data-doc-view="${d.id}">👁 View</button>` : ""}
+          </div>`).join("")}
+        </div>
+      `}
+    </div>
+
+    <div class="card">
+      <h3>🟫 Remnants (${remnants.length})</h3>
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>ID</th><th>Parent</th><th>Shape</th><th>Dimensions</th><th class="num">Weight</th><th>Location</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody>${remnants.map(r => `<tr>
+          <td><strong>#${r.id}</strong></td>
+          <td>${r.parent_remnant_id ? "#"+r.parent_remnant_id : "-"}</td>
+          <td>${r.shape}</td>
+          <td>${fmtDims(r.thickness_mm, r.width_mm, r.length_mm)}</td>
+          <td class="num">${fmtNum(r.weight_kg, 2)} kg</td>
+          <td>${escHtml(r.location||"-")}</td>
+          <td>${statusBadge(r.status)}</td>
+          <td title="${escHtml(r.notes||"")}">${escHtml((r.notes||"").slice(0,40))}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+
+      ${hasPermission("mark_scrap") && availRems.length > 0 ? `
+        <details style="margin-top: 12px;">
+          <summary>🗑️ Mark a remnant as SCRAP</summary>
+          <div style="margin-top: 8px;">
+            <div class="row">
+              <div class="field">
+                <label>Remnant</label>
+                <select id="scrap-rem">
+                  ${availRems.map(r => `<option value="${r.id}">#${r.id} — ${fmtDims(r.thickness_mm, r.width_mm, r.length_mm)} — ${fmtKg(r.weight_kg)}</option>`).join("")}
+                </select>
+              </div>
+              <div class="field"><label>Reason</label><input id="scrap-reason"></div>
+            </div>
+            <button class="danger" id="scrap-do">Mark as SCRAP</button>
+          </div>
+        </details>
+      ` : ""}
+    </div>
+
+    <div class="card">
+      <h3>📐 Nest Plans (cut history with positions)</h3>
+      ${cuts.length === 0 ? `<p class="text-muted">No cuts yet — nothing to visualize.</p>` : `
+        <p class="text-muted" style="font-size: 12px;">Each diagram shows where the cut block (dark blue) was placed inside the source remnant, and the resulting leftover shapes (green = available, pink = scrap).</p>
+        <div id="nest-history" style="display: flex; flex-direction: column; gap: 16px;"></div>
+      `}
+    </div>
+
+    <div class="card">
+      <h3>✂️ Cuts (${cuts.length})</h3>
+      ${cuts.length === 0 ? `<p class="text-muted">No cuts issued from this plate yet.</p>` : `
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>Date</th><th>Customer</th><th>Project</th><th>WO #</th><th>Cut (mm)</th><th class="num">Qty</th><th class="num">Weight</th><th>From</th><th>Operator</th></tr></thead>
+          <tbody>${cuts.map(c => `<tr>
+            <td>${escHtml(c.issue_date)}</td>
+            <td>${escHtml(c.customer_name||"-")}</td>
+            <td>${escHtml(c.project_name||"-")}</td>
+            <td>${escHtml(c.work_order_no||"-")}</td>
+            <td>${c.cut_thickness_mm}×${c.cut_width_mm}×${c.cut_length_mm}</td>
+            <td class="num">${c.cut_quantity}</td>
+            <td class="num">${fmtNum(c.cut_weight_kg, 2)} kg</td>
+            <td>#${c.source_remnant_id}</td>
+            <td>${escHtml(c.operator_username||"")}${c.operator_name_text?` / ${escHtml(c.operator_name_text)}`:""}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      `}
+    </div>
+
+    <div class="card">
+      <h3>📜 Audit Trail (this plate)</h3>
+      ${audit.length === 0 ? `<p class="text-muted">No audit entries.</p>` : `
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>When</th><th>User</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
+          <tbody>${audit.map(a => `<tr>
+            <td class="nowrap">${escHtml(fmtDateTimeISO(a.timestamp))}</td>
+            <td>${escHtml(a.username||"-")}</td>
+            <td><code>${escHtml(a.action)}</code></td>
+            <td>${a.entity_type ? escHtml(a.entity_type) + (a.entity_id ? ` #${a.entity_id}` : "") : ""}</td>
+            <td>${escHtml(a.details||"")}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+      `}
+    </div>
+  `;
+}
+
+function bindDetailPage() {
+  const sel = document.getElementById("detail-plate");
+  if (sel) sel.onchange = () => { state.detail.plateCode = sel.value; render(); };
+
+  // Delete plate (admin only)
+  const delBtn = document.getElementById("detail-delete-btn");
+  if (delBtn) {
+    delBtn.onclick = async () => {
+      if (!hasPermission("delete_plate")) { toast("Only admin can delete plates.", "error"); return; }
+      const code = state.detail.plateCode;
+      const plates = await dbAll("plates");
+      const plate = plates.find(p => p.plate_code === code);
+      if (!plate) return;
+      const remCount = (await dbAll("remnants")).filter(r => r.plate_id === plate.id).length;
+      const cutCount = (await dbAll("cuts")).filter(c => c.plate_id === plate.id).length;
+      const docCount = (await dbAll("documents")).filter(d => d.plate_id === plate.id).length;
+
+      // Two-step confirmation: user must type the heat number to confirm
+      const root = document.getElementById("modal-root");
+      const expected = plate.heat_no;
+      root.innerHTML = `
+        <div class="modal-overlay">
+          <div class="modal">
+            <h2>⚠️ Permanently delete this plate?</h2>
+            <p>You are about to delete <strong>${escHtml(plate.plate_code)}</strong> (heat <strong>${escHtml(plate.heat_no)}</strong>, ${escHtml(plate.material_grade)}, ${plate.thickness_mm}×${plate.width_mm}×${plate.length_mm} mm).</p>
+            <p>This will also delete:</p>
+            <ul>
+              <li>${remCount} remnant record(s)</li>
+              <li>${cutCount} cut record(s)</li>
+              <li>${docCount} attached document(s) (MTC / UT / Spectro / Other)</li>
+            </ul>
+            <p class="text-warning"><strong>This cannot be undone.</strong> The audit trail entries for this plate are preserved, including a final PLATE_DELETED entry.</p>
+            <p>To confirm, type the heat number <code>${escHtml(expected)}</code> below:</p>
+            <input id="del-confirm-input" placeholder="Type heat number here" autocomplete="off">
+            <div class="actions">
+              <button id="del-cancel">Cancel</button>
+              <button class="danger" id="del-ok" disabled>🗑 Delete permanently</button>
+            </div>
+          </div>
+        </div>
+      `;
+      const inp = root.querySelector("#del-confirm-input");
+      const ok = root.querySelector("#del-ok");
+      const cancel = root.querySelector("#del-cancel");
+      inp.addEventListener("input", () => {
+        ok.disabled = inp.value.trim() !== expected;
+      });
+      cancel.onclick = () => { root.innerHTML = ""; };
+      root.querySelector(".modal-overlay").onclick = (e) => {
+        if (e.target.classList.contains("modal-overlay")) root.innerHTML = "";
+      };
+      ok.onclick = async () => {
+        root.innerHTML = "";
+        try {
+          await deletePlate(plate.id);
+          toast(`✅ Plate ${plate.plate_code} (heat ${plate.heat_no}) deleted.`, "success");
+          state.detail.plateCode = null;
+          state.page = "inventory";
+          render();
+        } catch (e) {
+          console.error(e);
+          toast("Delete failed: " + e.message, "error");
+        }
+      };
+      inp.focus();
+    };
+  }
+
+  // Render nest plan history if container exists
+  const nestHost = document.getElementById("nest-history");
+  if (nestHost) {
+    (async () => {
+      const plates = await dbAll("plates");
+      const plate = plates.find(p => p.plate_code === state.detail.plateCode);
+      if (!plate) return;
+      const cuts = (await dbAll("cuts")).filter(c => c.plate_id === plate.id)
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+      const allRems = (await dbAll("remnants")).filter(r => r.plate_id === plate.id);
+
+      const blocks = [];
+      for (const cut of cuts) {
+        const sourceRem = allRems.find(r => r.id === cut.source_remnant_id);
+        if (!sourceRem) continue;
+        const children = allRems.filter(r => r.parent_remnant_id === sourceRem.id);
+        const wrap = document.createElement("div");
+        wrap.className = "nest-wrap";
+        wrap.innerHTML = `
+          <h4 style="margin-bottom:6px;">Cut #${cut.id} on ${escHtml(cut.issue_date)} — ${escHtml(cut.customer_name || "")} ${cut.work_order_no ? `(WO ${escHtml(cut.work_order_no)})` : ""}</h4>
+          <p class="text-muted" style="font-size:12px; margin-bottom:8px;">
+            ${cut.cut_quantity}× ${cut.cut_thickness_mm}×${cut.cut_width_mm}×${cut.cut_length_mm} mm
+            = ${fmtKg(cut.cut_weight_kg)} from remnant #${sourceRem.id}
+            ${cut.offset_x_mm != null ? ` at offset (${Math.round(cut.offset_x_mm)}, ${Math.round(cut.offset_y_mm)})` : " (no nest position recorded — legacy cut)"}
+          </p>
+          <div class="nest-plan-host"></div>
+        `;
+        nestHost.appendChild(wrap);
+        if (cut.offset_x_mm != null && sourceRem.width_mm && sourceRem.length_mm) {
+          renderNestPlanView(wrap.querySelector(".nest-plan-host"), sourceRem, cut, children);
+        } else {
+          wrap.querySelector(".nest-plan-host").innerHTML = `<p class="text-muted" style="font-size:12px;">⚠ This cut was recorded before the visual nest planner was added — no position data available.</p>`;
+        }
+      }
+    })();
+  }
+
+  document.querySelectorAll("[data-doc-download]").forEach(b => {
+    b.onclick = async () => {
+      const id = +b.dataset.docDownload;
+      const d = await dbGet("documents", id);
+      if (!d) return;
+      const a = document.createElement("a");
+      a.href = d.data_url;
+      a.download = d.original_filename;
+      document.body.appendChild(a); a.click(); a.remove();
+    };
+  });
+  document.querySelectorAll("[data-doc-view]").forEach(b => {
+    b.onclick = async () => {
+      const id = +b.dataset.docView;
+      const d = await dbGet("documents", id);
+      if (!d) return;
+      const w = window.open();
+      if (!w) { toast("Pop-up blocked. Use Download instead.", "warning"); return; }
+      w.document.title = d.original_filename;
+      w.document.body.style.margin = "0";
+      if (d.mime_type?.startsWith("image/")) {
+        const img = w.document.createElement("img");
+        img.src = d.data_url; img.style.maxWidth = "100%";
+        w.document.body.appendChild(img);
+      } else {
+        const iframe = w.document.createElement("iframe");
+        iframe.src = d.data_url; iframe.style.width = "100vw"; iframe.style.height = "100vh"; iframe.style.border = "0";
+        w.document.body.appendChild(iframe);
+      }
+    };
+  });
+
+  const scrapBtn = document.getElementById("scrap-do");
+  if (scrapBtn) {
+    scrapBtn.onclick = async () => {
+      const id = +document.getElementById("scrap-rem").value;
+      const reason = document.getElementById("scrap-reason").value;
+      const ok = await modal({ title: "Confirm scrap", body: `<p>Mark remnant #${id} as SCRAPPED?</p>`, okText: "Mark scrap" });
+      if (!ok) return;
+      try {
+        await scrapRemnant(id, reason);
+        toast("Marked as scrap.", "success");
+        render();
+      } catch (e) { toast(e.message, "error"); }
+    };
+  }
+}
+
+/* ---------- AUDIT TRAIL ---------- */
+async function pageAudit() {
+  if (!hasPermission("view_audit_trail")) {
+    return `<div class="empty">🚫 Your role (${currentUser.role}) is not permitted to view the audit trail.</div>`;
+  }
+  const f = state.audit;
+  const today = todayISO();
+  if (!f.from) { const d = new Date(); d.setDate(d.getDate()-30); f.from = d.toISOString().slice(0,10); }
+  if (!f.to) f.to = today;
+
+  let rows = await dbAll("audit_logs");
+  rows = rows.filter(r => {
+    const ts = new Date(r.timestamp);
+    if (ts < new Date(f.from + "T00:00:00")) return false;
+    if (ts > new Date(f.to + "T23:59:59")) return false;
+    if (f.action && !(r.action||"").toLowerCase().includes(f.action.toLowerCase())) return false;
+    if (f.username && !(r.username||"").toLowerCase().includes(f.username.toLowerCase())) return false;
+    return true;
+  }).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  const pag = paginate(rows, f.page, f.pageSize);
+
+  return `
+    <div class="page-title"><h1>📜 Audit Trail</h1></div>
+    <p class="text-muted" style="margin-bottom: 8px;">Append-only log of every action in the system.</p>
+    <div class="card">
+      <div class="grid-4">
+        <div class="field"><label>From</label><input type="date" id="audit-from" value="${f.from}"></div>
+        <div class="field"><label>To</label><input type="date" id="audit-to" value="${f.to}"></div>
+        <div class="field"><label>Action contains</label><input id="audit-action" value="${escHtml(f.action)}" placeholder="e.g. CUT_ISSUED"></div>
+        <div class="field"><label>Username contains</label><input id="audit-user" value="${escHtml(f.username)}"></div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="primary" id="audit-apply">Apply</button>
+        <button id="audit-export">⬇️ Download CSV</button>
+      </div>
+    </div>
+
+    ${rows.length === 0 ? `<div class="empty">No audit entries match.</div>` : `
+      <div class="card" style="padding:0;">
+        <div class="table-wrap"><table class="data">
+          <thead><tr><th>When</th><th>User</th><th>Action</th><th>Entity</th><th>Plate</th><th>Details</th></tr></thead>
+          <tbody>${pag.items.map(a => `<tr>
+            <td class="nowrap">${escHtml(fmtDateTimeISO(a.timestamp))}</td>
+            <td>${escHtml(a.username||"-")}</td>
+            <td><code>${escHtml(a.action)}</code></td>
+            <td>${a.entity_type ? escHtml(a.entity_type) + (a.entity_id?` #${a.entity_id}`:"") : ""}</td>
+            <td>${a.plate_id || ""}</td>
+            <td>${escHtml(a.details||"")}</td>
+          </tr>`).join("")}</tbody>
+        </table></div>
+        ${paginationHTML(pag, "audit")}
+      </div>
+    `}
+  `;
+}
+
+function bindAuditPage() {
+  const apply = document.getElementById("audit-apply");
+  if (apply) apply.onclick = () => {
+    state.audit.from = document.getElementById("audit-from").value;
+    state.audit.to = document.getElementById("audit-to").value;
+    state.audit.action = document.getElementById("audit-action").value;
+    state.audit.username = document.getElementById("audit-user").value;
+    state.audit.page = 1;
+    render();
+  };
+  const exp = document.getElementById("audit-export");
+  if (exp) exp.onclick = async () => {
+    const rows = (await dbAll("audit_logs")).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+    const csv = [
+      ["Timestamp", "User", "Action", "Entity Type", "Entity ID", "Plate ID", "Details"],
+      ...rows.map(r => [r.timestamp, r.username||"", r.action, r.entity_type||"", r.entity_id||"", r.plate_id||"", r.details||""])
+    ].map(row => row.map(c => `"${String(c).replaceAll('"','""')}"`).join(",")).join("\n");
+    downloadBlob(new Blob([csv], { type: "text/csv" }), "audit_trail.csv");
+  };
+  document.querySelectorAll('.pagination button[data-prefix="audit"]').forEach(b => {
+    b.onclick = () => { state.audit.page = +b.dataset.page; render(); };
+  });
+}
+
+/* ---------- EXPORT & BACKUP ---------- */
+async function pageExport() {
+  if (!hasPermission("export_data")) {
+    return `<div class="empty">🚫 Your role (${currentUser.role}) is not permitted to export data.</div>`;
+  }
+  return `
+    <div class="page-title"><h1>📤 Export & Backup</h1></div>
+
+    <div class="card">
+      <h3>📊 Excel / CSV exports</h3>
+      <p class="text-muted">Download human-readable spreadsheets for reports or sharing.</p>
+      <div class="row">
+        <button id="exp-plates-csv">Plates → CSV</button>
+        <button id="exp-plates-xlsx">Plates → Excel</button>
+      </div>
+      <div class="row" style="margin-top: 8px;">
+        <button id="exp-cuts-csv">Cuts → CSV</button>
+        <button id="exp-cuts-xlsx">Cuts → Excel</button>
+      </div>
+      <div class="row" style="margin-top: 8px;">
+        <button id="exp-rems-csv">Remnants → CSV</button>
+        <button id="exp-rems-xlsx">Remnants → Excel</button>
+      </div>
+      <div class="row" style="margin-top: 12px;">
+        <button class="primary" id="exp-snap-xlsx">📦 All-in-one Excel snapshot</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>💾 Database backup</h3>
+      <p class="text-muted">Full backup of <strong>everything</strong> — users, plates, remnants, cuts, documents (including the file contents), and audit log — as a single JSON file. Use this to move PIMS to another machine, or as a nightly backup.</p>
+      <div class="row">
+        <button class="primary" id="exp-backup">⬇️ Download full backup (JSON)</button>
+      </div>
+    </div>
+
+    ${hasPermission("restore_data") ? `
+    <div class="card">
+      <h3>♻️ Restore from backup <span class="badge badge-admin">Admin only</span></h3>
+      <p class="text-warning"><strong>⚠️ Warning:</strong> This will <em>completely replace</em> all current data with the contents of the backup file. Take a fresh backup first if you're not sure.</p>
+      <div class="field">
+        <label>Backup file (.json)</label>
+        <input type="file" id="exp-restore-file" accept=".json,application/json">
+      </div>
+      <button class="danger" id="exp-restore">♻️ Restore from file</button>
+    </div>
+    ` : ""}
+  `;
+}
+
+function bindExportPage() {
+  const dl = (data, name, type) => downloadBlob(new Blob([data], { type }), name);
+
+  async function platesData() {
+    const plates = await dbAll("plates");
+    const remnants = await dbAll("remnants");
+    return plates.map(p => {
+      const avail = remnants.filter(r => r.plate_id === p.id && r.status === "AVAILABLE")
+        .reduce((a, r) => a + r.weight_kg, 0);
+      return {
+        "Plate Code": p.plate_code, "Purchase Date": p.purchase_date, "Supplier": p.supplier_name,
+        "Heat No": p.heat_no, "Batch No": p.batch_no, "Grade": p.material_grade,
+        "Specification": p.specification, "Thickness (mm)": p.thickness_mm,
+        "Width (mm)": p.width_mm, "Length (mm)": p.length_mm,
+        "Original Weight (kg)": +p.weight_kg.toFixed(3),
+        "Available Weight (kg)": +avail.toFixed(3),
+        "MTC Ref": p.mtc_ref_no, "UT Ref": p.ut_ref_no, "Spectro Ref": p.spectro_ref_no || "",
+        "Cost/kg": p.cost_per_kg, "Total Cost": p.cost_total,
+        "Location": p.location, "Status": p.status, "Notes": p.notes,
+      };
+    });
+  }
+  async function cutsData() {
+    const cuts = await dbAll("cuts");
+    const plates = await dbAll("plates");
+    const pById = Object.fromEntries(plates.map(p => [p.id, p]));
+    return cuts.map(c => {
+      const p = pById[c.plate_id] || {};
+      return {
+        "Issue Date": c.issue_date, "Plate Code": p.plate_code, "Heat No": p.heat_no,
+        "Batch No": p.batch_no, "Grade": p.material_grade, "Supplier": p.supplier_name,
+        "Customer": c.customer_name, "Project": c.project_name, "Work Order": c.work_order_no,
+        "Cut Thickness (mm)": c.cut_thickness_mm, "Cut Width (mm)": c.cut_width_mm,
+        "Cut Length (mm)": c.cut_length_mm, "Quantity": c.cut_quantity,
+        "Cut Weight (kg)": +c.cut_weight_kg.toFixed(3),
+        "Source Remnant": c.source_remnant_id,
+        "Block W (mm)": c.block_w_mm ?? "",
+        "Block L (mm)": c.block_l_mm ?? "",
+        "Offset X (mm)": c.offset_x_mm ?? "",
+        "Offset Y (mm)": c.offset_y_mm ?? "",
+        "Operator": (c.operator_username||"") + (c.operator_name_text?` / ${c.operator_name_text}`:""),
+        "Notes": c.notes,
+      };
+    });
+  }
+  async function remsData() {
+    const rems = await dbAll("remnants");
+    const plates = await dbAll("plates");
+    const pById = Object.fromEntries(plates.map(p => [p.id, p]));
+    return rems.map(r => {
+      const p = pById[r.plate_id] || {};
+      return {
+        "Plate Code": p.plate_code, "Heat No": p.heat_no, "Grade": p.material_grade,
+        "Remnant ID": r.id, "Parent Remnant": r.parent_remnant_id || "",
+        "Shape": r.shape, "Thickness (mm)": r.thickness_mm,
+        "Width (mm)": r.width_mm, "Length (mm)": r.length_mm,
+        "Parent Offset X (mm)": r.parent_offset_x_mm ?? "",
+        "Parent Offset Y (mm)": r.parent_offset_y_mm ?? "",
+        "Weight (kg)": +r.weight_kg.toFixed(3),
+        "Location": r.location, "Status": r.status, "Notes": r.notes,
+      };
+    });
+  }
+  function toCSV(rows) {
+    if (!rows.length) return "";
+    const cols = Object.keys(rows[0]);
+    const esc = v => `"${String(v ?? "").replaceAll('"','""')}"`;
+    return [cols.join(","), ...rows.map(r => cols.map(c => esc(r[c])).join(","))].join("\n");
+  }
+  function toXLSX(sheets, fname) {
+    const wb = XLSX.utils.book_new();
+    for (const [name, rows] of Object.entries(sheets)) {
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, name);
+    }
+    XLSX.writeFile(wb, fname);
+  }
+
+  document.getElementById("exp-plates-csv").onclick = async () => dl(toCSV(await platesData()), "pims_plates.csv", "text/csv");
+  document.getElementById("exp-cuts-csv").onclick   = async () => dl(toCSV(await cutsData()),   "pims_cuts.csv",   "text/csv");
+  document.getElementById("exp-rems-csv").onclick   = async () => dl(toCSV(await remsData()),   "pims_remnants.csv", "text/csv");
+  document.getElementById("exp-plates-xlsx").onclick = async () => toXLSX({ "Plates": await platesData() }, "pims_plates.xlsx");
+  document.getElementById("exp-cuts-xlsx").onclick   = async () => toXLSX({ "Cuts": await cutsData() },   "pims_cuts.xlsx");
+  document.getElementById("exp-rems-xlsx").onclick   = async () => toXLSX({ "Remnants": await remsData() }, "pims_remnants.xlsx");
+  document.getElementById("exp-snap-xlsx").onclick   = async () => toXLSX({
+    "Plates": await platesData(),
+    "Cuts": await cutsData(),
+    "Remnants": await remsData(),
+  }, `pims_snapshot_${todayISO()}.xlsx`);
+
+  document.getElementById("exp-backup").onclick = async () => {
+    const data = await exportFullDB();
+    dl(JSON.stringify(data, null, 2), `pims_backup_${todayISO()}.json`, "application/json");
+    toast("Full backup downloaded.", "success");
+  };
+
+  const restoreBtn = document.getElementById("exp-restore");
+  if (restoreBtn) {
+    restoreBtn.onclick = async () => {
+      const file = document.getElementById("exp-restore-file").files[0];
+      if (!file) { toast("Pick a backup file first.", "error"); return; }
+      const ok = await modal({
+        title: "⚠️ Confirm restore",
+        body: `<p>This will <strong>completely replace</strong> all data in this browser with the contents of <code>${escHtml(file.name)}</code>. Are you absolutely sure?</p>`,
+        okText: "Yes, replace everything", cancelText: "Cancel"
+      });
+      if (!ok) return;
+      try {
+        const text = await file.text();
+        const json = JSON.parse(text);
+        await importFullDB(json);
+        toast("✅ Restore complete. Reloading…", "success");
+        setTimeout(() => location.reload(), 800);
+      } catch (e) {
+        toast("Restore failed: " + e.message, "error");
+      }
+    };
+  }
+}
+
+function downloadBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* ---------- ADMIN ---------- */
+async function pageAdmin() {
+  if (!hasPermission("manage_users")) {
+    // Non-admins still see the change-password tab
+    return await renderChangePassword();
+  }
+  const tab = state.adminTab || "users";
+  state.adminTab = tab;
+
+  const tabs = [
+    ["users", "👥 Users"], ["suppliers", "🏭 Suppliers"], ["customers", "🤝 Customers"],
+    ["password", "🔐 Change my password"], ["seed", "🌱 Demo data"],
+  ];
+
+  let body = "";
+  if (tab === "users") body = await renderUsersTab();
+  else if (tab === "suppliers") body = await renderMasterTab("suppliers", "Supplier");
+  else if (tab === "customers") body = await renderMasterTab("customers", "Customer");
+  else if (tab === "password") body = await renderChangePassword();
+  else if (tab === "seed") body = renderSeedTab();
+
+  return `
+    <div class="page-title"><h1>⚙️ Administration</h1></div>
+    <nav class="tabs" style="margin-bottom: 16px; border-radius: 8px; border: 1px solid #e5e8ec;">
+      ${tabs.map(([k, l]) => `<button data-admin-tab="${k}" class="${tab===k?"active":""}">${l}</button>`).join("")}
+    </nav>
+    ${body}
+  `;
+}
+
+async function renderUsersTab() {
+  const users = (await dbAll("users")).sort((a, b) => a.username.localeCompare(b.username));
+  return `
+    <div class="card" style="padding:0;">
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>ID</th><th>Username</th><th>Full Name</th><th>Role</th><th>Active</th><th>Last Login</th></tr></thead>
+        <tbody>${users.map(u => `<tr>
+          <td>${u.id}</td><td>${escHtml(u.username)}</td><td>${escHtml(u.full_name)}</td>
+          <td><span class="badge badge-${u.role}">${ROLE_LABELS[u.role]||u.role}</span></td>
+          <td>${u.is_active ? "✅" : "❌"}</td>
+          <td>${escHtml(fmtDateTimeISO(u.last_login_at))}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>➕ Add user</h3>
+      <form id="user-add-form">
+        <div class="grid-3">
+          <div class="field"><label>Username *</label><input id="u-username" required></div>
+          <div class="field"><label>Full name *</label><input id="u-full" required></div>
+          <div class="field"><label>Role *</label>
+            <select id="u-role">
+              ${Object.entries(ROLE_LABELS).map(([k,v]) => `<option value="${k}">${v}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Password *</label><input type="password" id="u-pw1" required></div>
+          <div class="field"><label>Confirm *</label><input type="password" id="u-pw2" required></div>
+        </div>
+        <button class="primary" type="submit">Create user</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <h3>✏️ Edit user</h3>
+      <form id="user-edit-form">
+        <div class="grid-3">
+          <div class="field"><label>User</label>
+            <select id="ue-user">
+              ${users.map(u => `<option value="${u.id}">${escHtml(u.username)} — ${escHtml(u.full_name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field"><label>New role</label>
+            <select id="ue-role">
+              ${Object.entries(ROLE_LABELS).map(([k,v]) => `<option value="${k}">${v}</option>`).join("")}
+            </select>
+          </div>
+          <div class="field"><label><input type="checkbox" id="ue-active" checked> Active</label></div>
+        </div>
+        <div class="field"><label>Reset password (leave blank to keep)</label><input type="password" id="ue-pw"></div>
+        <button class="primary" type="submit">Save changes</button>
+      </form>
+    </div>
+  `;
+}
+
+async function renderMasterTab(store, label) {
+  const items = (await dbAll(store)).sort((a, b) => a.name.localeCompare(b.name));
+  return `
+    <div class="card" style="padding:0;">
+      <div class="table-wrap"><table class="data">
+        <thead><tr><th>ID</th><th>Name</th><th>Contact</th><th>Phone</th><th>Email</th></tr></thead>
+        <tbody>${items.map(i => `<tr>
+          <td>${i.id}</td><td>${escHtml(i.name)}</td><td>${escHtml(i.contact_person||"")}</td>
+          <td>${escHtml(i.phone||"")}</td><td>${escHtml(i.email||"")}</td>
+        </tr>`).join("")}</tbody>
+      </table></div>
+    </div>
+
+    <div class="card">
+      <h3>➕ Add ${label}</h3>
+      <form id="master-add-form" data-store="${store}" data-label="${label}">
+        <div class="grid-2">
+          <div class="field"><label>Name *</label><input id="m-name" required></div>
+          <div class="field"><label>Contact person</label><input id="m-contact"></div>
+        </div>
+        <div class="grid-2">
+          <div class="field"><label>Phone</label><input id="m-phone"></div>
+          <div class="field"><label>Email</label><input type="email" id="m-email"></div>
+        </div>
+        <button class="primary" type="submit">Add ${label}</button>
+      </form>
+    </div>
+  `;
+}
+
+async function renderChangePassword() {
+  return `
+    <div class="card">
+      <h3>🔐 Change my password</h3>
+      <p>You are logged in as <strong>${escHtml(currentUser.full_name)}</strong> (<code>${escHtml(currentUser.username)}</code>).</p>
+      <form id="pw-form">
+        <div class="field"><label>Current password</label><input type="password" id="pw-old" required></div>
+        <div class="field"><label>New password (≥ 8 chars)</label><input type="password" id="pw-new1" required minlength="8"></div>
+        <div class="field"><label>Confirm new password</label><input type="password" id="pw-new2" required minlength="8"></div>
+        <button class="primary" type="submit">Change password</button>
+      </form>
+    </div>
+  `;
+}
+
+function renderSeedTab() {
+  return `
+    <div class="card">
+      <h3>🌱 Demo data</h3>
+      <p class="text-muted">Add 5 sample plates, 5 sample cuts, and 2 demo users (storekeeper / viewer) to explore the system. This is safe only on a fresh database — it skips if any plate already exists.</p>
+      <button class="primary" id="seed-btn">Seed sample data</button>
+      <hr style="margin: 16px 0;">
+      <h3 style="color: #c0392b;">⚠️ Danger zone</h3>
+      <p class="text-muted">Wipe everything in this browser and start fresh. Take a backup first.</p>
+      <button class="danger" id="wipe-btn">🗑 Wipe entire database</button>
+    </div>
+  `;
+}
+
+function bindAdminPage() {
+  document.querySelectorAll("[data-admin-tab]").forEach(b => {
+    b.onclick = () => { state.adminTab = b.dataset.adminTab; render(); };
+  });
+
+  // Add user
+  const addForm = document.getElementById("user-add-form");
+  if (addForm) addForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const username = document.getElementById("u-username").value.trim();
+    const full = document.getElementById("u-full").value.trim();
+    const role = document.getElementById("u-role").value;
+    const pw1 = document.getElementById("u-pw1").value;
+    const pw2 = document.getElementById("u-pw2").value;
+    if (!username || !full) return toast("Username and full name required.", "error");
+    if (pw1 !== pw2) return toast("Passwords don't match.", "error");
+    if (pw1.length < 8) return toast("Password must be ≥ 8 characters.", "error");
+    const users = await dbAll("users");
+    if (users.find(u => u.username === username)) return toast("Username already exists.", "error");
+    const id = await dbAdd("users", {
+      username, full_name: full, role, is_active: true,
+      password_hash: await hashPassword(pw1),
+      created_at: new Date().toISOString(), last_login_at: null,
+    });
+    await logAudit({ user: currentUser, action: "USER_CREATED", entity_type: "User", entity_id: id, details: `Created user ${username} role=${role}` });
+    toast("User created.", "success");
+    render();
+  };
+
+  // Edit user
+  const editForm = document.getElementById("user-edit-form");
+  if (editForm) editForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const id = +document.getElementById("ue-user").value;
+    const u = await dbGet("users", id);
+    if (!u) return toast("User not found.", "error");
+    const newRole = document.getElementById("ue-role").value;
+    const active = document.getElementById("ue-active").checked;
+    const pw = document.getElementById("ue-pw").value;
+    const diffs = [];
+    if (u.role !== newRole) { diffs.push(`role: ${u.role} → ${newRole}`); u.role = newRole; }
+    if (u.is_active !== active) { diffs.push(`is_active: ${u.is_active} → ${active}`); u.is_active = active; }
+    if (pw) {
+      if (pw.length < 8) return toast("Password must be ≥ 8 chars.", "error");
+      u.password_hash = await hashPassword(pw);
+      diffs.push("password reset");
+    }
+    if (diffs.length === 0) return toast("No changes.", "info");
+    await dbPut("users", u);
+    await logAudit({ user: currentUser, action: "USER_EDITED", entity_type: "User", entity_id: u.id, details: `Edited ${u.username}: ${diffs.join("; ")}` });
+    toast("Saved.", "success");
+    render();
+  };
+
+  // Master data add
+  const masterForm = document.getElementById("master-add-form");
+  if (masterForm) masterForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const store = masterForm.dataset.store;
+    const label = masterForm.dataset.label;
+    const name = document.getElementById("m-name").value.trim();
+    if (!name) return toast("Name required.", "error");
+    const all = await dbAll(store);
+    if (all.find(x => x.name.toLowerCase() === name.toLowerCase())) return toast(`${label} already exists.`, "error");
+    const id = await dbAdd(store, {
+      name, contact_person: document.getElementById("m-contact").value.trim(),
+      phone: document.getElementById("m-phone").value.trim(),
+      email: document.getElementById("m-email").value.trim(),
+      created_at: new Date().toISOString(),
+    });
+    await logAudit({ user: currentUser, action: `${label.toUpperCase()}_CREATED`, entity_type: label, entity_id: id, details: `Created ${label} ${name}` });
+    toast(`${label} added.`, "success");
+    render();
+  };
+
+  // Change password
+  const pwForm = document.getElementById("pw-form");
+  if (pwForm) pwForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const old = document.getElementById("pw-old").value;
+    const n1 = document.getElementById("pw-new1").value;
+    const n2 = document.getElementById("pw-new2").value;
+    if (n1 !== n2) return toast("New passwords don't match.", "error");
+    if (n1.length < 8) return toast("New password must be ≥ 8 chars.", "error");
+    const u = await dbGet("users", currentUser.id);
+    if (!u || !(await verifyPassword(old, u.password_hash))) return toast("Current password is incorrect.", "error");
+    u.password_hash = await hashPassword(n1);
+    await dbPut("users", u);
+    await logAudit({ user: currentUser, action: "PASSWORD_CHANGED", entity_type: "User", entity_id: u.id, details: "Self-service password change" });
+    toast("✅ Password changed.", "success");
+    pwForm.reset();
+  };
+
+  // Seed
+  const seed = document.getElementById("seed-btn");
+  if (seed) seed.onclick = async () => {
+    const ok = await modal({ title: "Seed sample data?", body: "<p>This will add 5 sample plates and 5 cuts to demo the system. Skipped if plates already exist.</p>", okText: "Seed" });
+    if (!ok) return;
+    try { await seedSampleData(); render(); }
+    catch (e) { toast("Failed: " + e.message, "error"); }
+  };
+
+  const wipe = document.getElementById("wipe-btn");
+  if (wipe) wipe.onclick = async () => {
+    if (!hasPermission("wipe_data")) { toast("Only admin can wipe the database.", "error"); return; }
+    const ok = await modal({
+      title: "⚠️ Wipe entire database?",
+      body: "<p>This will delete <strong>everything</strong>: plates, cuts, users (except a fresh admin), and audit log. <strong>This cannot be undone.</strong></p><p>Make sure you've taken a backup from the Export page first.</p>",
+      okText: "Yes, wipe everything", cancelText: "Cancel"
+    });
+    if (!ok) return;
+    for (const store of STORES) await dbClear(store);
+    // Re-init
+    await ensureInit();
+    sessionStorage.removeItem("pims_user");
+    location.reload();
+  };
+}
+
+/* ---------- Login screen ---------- */
+function renderLogin(errMsg = "") {
+  document.getElementById("app").innerHTML = `
+    <div class="login-wrap">
+      <div class="login-card">
+        <h1>🏭 PIMS</h1>
+        <p class="subtitle">Plate Inventory Management System</p>
+        <form id="login-form">
+          <div class="field"><label>Username</label><input id="login-u" required autofocus autocomplete="username"></div>
+          <div class="field"><label>Password</label><input type="password" id="login-p" required autocomplete="current-password"></div>
+          ${errMsg ? `<div class="error-msg">${escHtml(errMsg)}</div>` : ""}
+          <button class="primary" type="submit" style="width: 100%; margin-top: 8px;">Sign in</button>
+        </form>
+        <details style="margin-top: 16px;">
+          <summary>ℹ️ First time?</summary>
+          <p class="help-text" style="margin-top: 8px;">Default admin: <code>admin</code> / <code>ChangeMe123!</code> — change it immediately from the Admin page.</p>
+          <p class="help-text">All data lives inside this browser. Use Export → Backup to save and Restore to migrate to another machine.</p>
+        </details>
+      </div>
+    </div>
+  `;
+  document.getElementById("login-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const u = document.getElementById("login-u").value.trim();
+    const p = document.getElementById("login-p").value;
+    const result = await authenticate(u, p);
+    if (result) {
+      currentUser = result;
+      sessionStorage.setItem("pims_user", JSON.stringify(result));
+      toast(`Welcome, ${result.full_name}!`, "success");
+      render();
+    } else {
+      renderLogin("Invalid credentials or inactive account.");
+    }
+  };
+}
+
+/* ---------- Main render ---------- */
+async function render() {
+  if (!currentUser) { renderLogin(); return; }
+
+  // Build header + tabs
+  const tabs = PAGES.map(p => `<button data-page="${p}" class="${state.page===p?"active":""}">${PAGE_LABELS[p]}</button>`).join("");
+  document.getElementById("app").innerHTML = `
+    <header class="topbar">
+      <div class="brand">🏭 PIMS</div>
+      <div class="user-info">
+        <span><strong>${escHtml(currentUser.full_name)}</strong></span>
+        <span class="role">${ROLE_LABELS[currentUser.role]||currentUser.role}</span>
+        <button id="logout-btn">🚪 Log out</button>
+      </div>
+    </header>
+    <nav class="tabs">${tabs}</nav>
+    <main id="page-content"><p class="text-muted">Loading…</p></main>
+  `;
+
+  document.getElementById("logout-btn").onclick = logout;
+  document.querySelectorAll("[data-page]").forEach(b => {
+    b.onclick = () => { state.page = b.dataset.page; render(); };
+  });
+
+  // Render the selected page
+  const main = document.getElementById("page-content");
+  let html = "";
+  try {
+    switch (state.page) {
+      case "dashboard": html = await pageDashboard(); break;
+      case "register":  html = await pageRegister();  break;
+      case "inventory": html = await pageInventory(); break;
+      case "issue":     html = await pageIssue();     break;
+      case "detail":    html = await pageDetail();    break;
+      case "audit":     html = await pageAudit();     break;
+      case "export":    html = await pageExport();    break;
+      case "admin":     html = await pageAdmin();     break;
+      default: html = `<div class="empty">Unknown page.</div>`;
+    }
+  } catch (e) {
+    console.error(e);
+    html = `<div class="empty text-danger">Error: ${escHtml(e.message)}</div>`;
+  }
+  main.innerHTML = html;
+
+  // Wire up page-specific handlers
+  switch (state.page) {
+    case "register":  bindRegisterPage(); break;
+    case "inventory": bindInventoryPage(); break;
+    case "issue":     bindIssuePage(); break;
+    case "detail":    bindDetailPage(); break;
+    case "audit":     bindAuditPage(); break;
+    case "export":    bindExportPage(); break;
+    case "admin":     bindAdminPage(); break;
+  }
+
+  // Plate code deep-links anywhere on the page
+  document.querySelectorAll("[data-link-plate]").forEach(a => {
+    a.onclick = (e) => {
+      e.preventDefault();
+      state.detail.plateCode = a.dataset.linkPlate;
+      state.page = "detail";
+      render();
+    };
+  });
+}
+
+/* ---------- Boot ---------- */
+async function boot() {
+  try {
+    await openDB();
+    await ensureInit();
+    const cached = sessionStorage.getItem("pims_user");
+    if (cached) {
+      try { currentUser = JSON.parse(cached); } catch (_) {}
+      // Verify the user still exists and is active
+      if (currentUser) {
+        const u = await dbGet("users", currentUser.id);
+        if (!u || !u.is_active) {
+          currentUser = null;
+          sessionStorage.removeItem("pims_user");
+        }
+      }
+    }
+    render();
+  } catch (e) {
+    console.error("Boot failed:", e);
+    document.getElementById("app").innerHTML = `<div class="login-wrap"><div class="login-card"><h1>⚠️ Error</h1><p>${escHtml(e.message)}</p><p class="help-text">PIMS requires a modern browser with IndexedDB support.</p></div></div>`;
+  }
+}
+
+boot();
+})();
+</script>
+</body>
+</html>
